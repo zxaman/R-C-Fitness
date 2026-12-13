@@ -60,3 +60,6 @@ android/captures/
 
 # Capacitor / native build output
 .capacitor/
+
+# Local Maven metadata and POM downloads from the native compatibility investigation
+/investigation/native-metadata/
