@@ -2,7 +2,7 @@
 
 An offline-first Android fitness tracker for running, walking and cycling. The intended source of truth for workouts and preferences is a local Android Room database; Angular talks to it only through a typed Capacitor bridge. Maps, GPS tracking and any network tile requests are outside the current Phase 1 implementation.
 
-See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for the full architecture, schema requirements, native compatibility gate, privacy constraints, roadmap and test plan.
+See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for architecture, schema requirements, the native compatibility gate, privacy constraints, roadmap and test plan. [docs/PHASE1-REQUIREMENT-MAP.md](docs/PHASE1-REQUIREMENT-MAP.md) maps every remaining Phase 1 requirement to its current or intended code location and records its status.
 
 ## Phase 1 status
 
@@ -61,19 +61,44 @@ npx cap sync android
 
 `npx cap sync android` copies the latest web build into the generated Android shell and updates Capacitor plugins. Do not commit the generated copied web assets, local SDK paths or build outputs.
 
-## Android shell verification
+## Windows verification commands (PowerShell)
 
-The Linux workflow verified Capacitor platform generation and sync without accessing the Windows SDK. It did **not** run an Android compilation because this sandbox has no Java/Android SDK. On Windows, after installing JDK 21 and Android SDK Platform/Build Tools 37 and setting `ANDROID_HOME` and `ANDROID_SDK_ROOT` to the local SDK location, use PowerShell from the repository root:
+The Linux workflow verified Capacitor platform generation and sync without accessing the Windows SDK. It did **not** run an Android compilation because this sandbox has no Java, Android SDK or `adb`. On Windows, install JDK 21 and Android SDK Platform/Build Tools 37 in Android Studio; then run from the repository root with the pinned Node/npm versions on `PATH`:
 
 ```powershell
-java -version  # Must report JDK 21
+node --version  # v24.15.0
+npm --version   # 12.0.2
+npm ci
+npm run build
+npm test
+npx cap sync android
 
-Set-Location .\android
+# Use the SDK path configured in Android Studio; do not substitute a Linux path.
+$SdkPath = if ($env:ANDROID_HOME) { $env:ANDROID_HOME } elseif ($env:ANDROID_SDK_ROOT) { $env:ANDROID_SDK_ROOT } else { throw 'Set ANDROID_HOME or ANDROID_SDK_ROOT to the Windows Android SDK location.' }
+$env:ANDROID_HOME = $SdkPath
+$env:ANDROID_SDK_ROOT = $SdkPath
+java -version  # Must report JDK 21.
+
+Push-Location .\android
 .\gradlew.bat --version
 .\gradlew.bat assembleDebug
+Pop-Location
+
+$Adb = Join-Path $SdkPath 'platform-tools\adb.exe'
+& $Adb devices
+& $Adb install -r .\android\app\build\outputs\apk\debug\app-debug.apk
 ```
 
-This would verify only the current Capacitor Java shell; it cannot verify Room because the native Room implementation is intentionally not present. Once the native compatibility gate is resolved, the real Room build and database tests must be added and run before claiming a database-backed dashboard.
+Only an authorized device/emulator can be used for installation. After actual Room tests exist, run the applicable tasks; the instrumentation task needs a running emulator or connected device:
+
+```powershell
+Push-Location .\android
+.\gradlew.bat :app:testDebugUnitTest
+.\gradlew.bat :app:connectedDebugAndroidTest
+Pop-Location
+```
+
+**Current limitation:** no Room implementation or database test sources exist, and no Android build, Room test, APK install or device/database verification has run here. These Gradle test tasks are future commands; a successful task with no Room tests is not database verification. Until the compatibility gate is resolved and Room code is added, `assembleDebug` and APK installation would verify only the generated Capacitor Java shell. See the [Phase 1 requirement-to-location checklist](docs/PHASE1-REQUIREMENT-MAP.md).
 
 ## Repository structure
 
