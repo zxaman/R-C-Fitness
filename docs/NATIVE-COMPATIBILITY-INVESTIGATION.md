@@ -31,11 +31,53 @@ Checked on **2026-12-13 (UTC)**. The repository/toolchain versions above were re
 | AndroidX Room release status | [AndroidX `libraryversions.toml`, commit `3aa4521`](https://github.com/androidx/androidx/blob/3aa45218b4116aad5f7b98578125592b350a3b82/libraryversions.toml), checked 2026-12-13; [Room3 move to Kotlin 2.5.0 commit](https://github.com/androidx/androidx/commit/a1e23befbac950afacddbe00eb8c1ca3f40c5fc3), dated 2026-12-02 | The checked mainline catalog lists `ROOM3 = 3.1.0-rc01` (`androidx.room3`), which is a release candidate and is not acceptable as the requested stable Room dependency. The Room3 Kotlin 2.5.0 development commit does not establish a stable Room runtime/compiler combination. No stable Room runtime/compiler version or POM dependency graph was verified in this review. This does not assert that no stable Room 2.x artifact exists. |
 | Google Play Services Location | No official release/POM metadata could be retrieved in this environment; no version selected | The exact `com.google.android.gms:play-services-location` release, POM and transitive dependency constraints remain unknown. A version from an old sample or an unverified catalog would not satisfy the requested evidence. |
 
+## Compatibility matrix (partial; not a selected dependency set)
+
+| Relationship / candidate | Official compatibility guarantee | Development-build evidence | Experimental build in this task | Status |
+|---|---|---|---|---|
+| KGP `2.4.21` with pinned AGP `9.4.1` / Gradle `9.8.2` | Published full-support maxima are AGP `9.3.1` / Gradle `9.7.0`; pinned pair is outside that range. | No exact-target evidence found. | None. | **Not covered by the published full-support range.** |
+| KGP/Kotlin `2.5.0` with pinned AGP `9.4.1` / Gradle `9.8.2` | No authoritative `2.5.0` bounds found; official docs row has placeholders. | AndroidX mainline uses `2.5.0` with AGP `9.6.0-alpha01` / Gradle `9.9.2`, not this target. | None. | **Unverified.** |
+| KSP `2.3.15` with KGP `2.5.0` and pinned AGP/Gradle | Official release declares only minimum KGP `2.2.10+` / Gradle `8.13+`; no upper bound or exact integration matrix. | KSP source-tree settings use KGP `2.4.21`, AGP `9.6.0-alpha02`, Gradle `9.8.2`; this is not the requested tuple. | None. | **Unverified.** |
+| Stable Room 2.x runtime/compiler with the selected KGP/KSP | No stable Room version/POM or official KSP/KAPT integration declaration could be retrieved. | Accessible AndroidX catalog lists Room3 `3.1.0-rc01`, which is excluded. | None. | **Unverified; no version selected.** Kotlin, KSP/KAPT, Android and min-SDK requirements remain unknown. |
+| `play-services-location` with the pinned Android stack | No current official artifact metadata/POM retrieved. | None establishing this target. | None. | **Unverified; no version selected.** Android requirements and transitive dependencies remain unknown. |
+| Complete Room/Kotlin/KSP/Location tuple | No complete official compatibility statement or POM graph. | No exact-target development matrix. | No Android build or dependency experiment was run. | **Cannot verify.** |
+
+No experimental Gradle or Android build was run in this task. Development-build observations above are explicitly not treated as compatibility guarantees.
+
 ## POM and compatibility gaps
 
 Artifact POMs and Maven version metadata were **not retrieved** for the Kotlin Gradle plugin/compiler, KSP, stable Room runtime/compiler, or `play-services-location`. The available network access for this investigation did not permit fetching their Maven repository endpoints. Consequently, there is no recorded POM graph, `minCompileSdk`/variant metadata, transitive dependency check, or official dependency-matrix test for one proposed complete tuple.
 
-The Kotlin compatibility table addresses supported Gradle/AGP ranges, but it does not supply the missing stable Room/KSP/Location artifact metadata. The available KSP minimums cannot be promoted to a maximum-version or full-stack guarantee. AndroidX mainline's Room3 source/build settings are not a substitute for stable Room POMs.
+The Kotlin compatibility table addresses supported Gradle/AGP ranges, but it does not supply the missing stable Room/KSP/Location artifact metadata. The available KSP minimums cannot be promoted to a maximum-version or full-stack guarantee. AndroidX mainline's Room3 source/build settings are not a substitute for stable Room POMs. In particular, this review cannot confirm whether stable Room 2.x runtime/compiler artifacts are currently available, which Room 2.x release to use, whether its processor is supported with KSP versus KAPT for the candidate Kotlin version, or its Android/minimum SDK constraints.
+
+### Exact Maven endpoints still missing
+
+These URLs identify the official repository endpoints that still need retrieval. They were **not fetched** because this environment does not allow direct access to Maven Central or Google Maven. The Kotlin/KSP versions below identify the official release candidates observed in GitHub metadata; listing their POM URLs is not a compatibility selection.
+
+**Maven Central — Kotlin/KGP and Kotlin compiler `2.5.0`:**
+
+- Version index: [`org.jetbrains.kotlin:kotlin-gradle-plugin`](https://repo.maven.apache.org/maven2/org/jetbrains/kotlin/kotlin-gradle-plugin/maven-metadata.xml)
+- Version index: [`org.jetbrains.kotlin:kotlin-compiler-embeddable`](https://repo.maven.apache.org/maven2/org/jetbrains/kotlin/kotlin-compiler-embeddable/maven-metadata.xml)
+- Exact POM needed: [`kotlin-gradle-plugin:2.5.0`](https://repo.maven.apache.org/maven2/org/jetbrains/kotlin/kotlin-gradle-plugin/2.5.0/kotlin-gradle-plugin-2.5.0.pom)
+- Exact POM needed: [`kotlin-compiler-embeddable:2.5.0`](https://repo.maven.apache.org/maven2/org/jetbrains/kotlin/kotlin-compiler-embeddable/2.5.0/kotlin-compiler-embeddable-2.5.0.pom)
+
+**Maven Central — KSP `2.3.15`:** the official [`2.3.15` source build](https://github.com/google/ksp/blob/2.3.15/gradle-plugin/build.gradle.kts) declares plugin id `com.google.devtools.ksp` and artifact `symbol-processing-gradle-plugin`; the root build sets group `com.google.devtools.ksp` ([source](https://github.com/google/ksp/blob/2.3.15/build.gradle.kts)). The exact implementation artifact is therefore `com.google.devtools.ksp:symbol-processing-gradle-plugin:2.3.15`:
+
+- Version index: [`symbol-processing-gradle-plugin`](https://repo.maven.apache.org/maven2/com/google/devtools/ksp/symbol-processing-gradle-plugin/maven-metadata.xml)
+- Exact POM needed: [`symbol-processing-gradle-plugin:2.3.15`](https://repo.maven.apache.org/maven2/com/google/devtools/ksp/symbol-processing-gradle-plugin/2.3.15/symbol-processing-gradle-plugin-2.3.15.pom)
+
+**Google Maven — stable Room 2.x runtime/compiler:**
+
+- Runtime version index: [`androidx.room:room-runtime`](https://dl.google.com/dl/android/maven2/androidx/room/room-runtime/maven-metadata.xml)
+- Compiler version index: [`androidx.room:room-compiler`](https://dl.google.com/dl/android/maven2/androidx/room/room-compiler/maven-metadata.xml)
+- The version-specific `room-runtime` and `room-compiler` POM URLs cannot be made exact until these indexes identify a stable Room 2.x version. No Room3 release candidate is proposed.
+
+**Google Maven — Play Services Location:**
+
+- Version index: [`com.google.android.gms:play-services-location`](https://dl.google.com/dl/android/maven2/com/google/android/gms/play-services-location/maven-metadata.xml)
+- Its version-specific POM URL cannot be made exact until the index identifies the current stable version; no Location version is selected.
+
+Retrieving those exact metadata/POM URLs is a prerequisite for determining stable Room versions, the Room compiler's KSP/KAPT support, dependency/transitive requirements, Android metadata and the current Location dependency graph. Until they can be retrieved, those fields remain **unverified**.
 
 **Conclusion:** a complete, mutually compatible tuple for Capacitor `9.2.0` + AGP `9.4.1` + Gradle `9.8.2` + JDK `21` + SDK `37` + min SDK `26` + stable AndroidX Room + KSP + Play Services Location cannot be verified from the evidence available here. This conclusion is “not verified,” not “impossible.” No dependency should be added on this basis.
 
