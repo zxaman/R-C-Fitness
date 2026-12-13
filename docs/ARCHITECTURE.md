@@ -1,10 +1,10 @@
 # Offline-First Running & Cycling Tracker — Architecture
 
-**Status:** Architecture refinements incorporated; Phase 1 implementation awaits approval.
+**Status:** The Angular/Ionic web foundation and Capacitor Java shell are implemented; Room/native database work is blocked by the unresolved compatibility gate in §9.
 
 **Target:** Android
 
-**Scope of this document:** Architecture and implementation plan only. No runnable app, GPS tracking, foreground service, map UI or database implementation is claimed here.
+**Scope of this document:** Architecture, implementation plan and status record for the Phase 1 foundation. The native Room schema/bridge, GPS tracking, foreground service and map UI are not implemented or claimed.
 
 ## 1. Confirmed product constraints
 
@@ -374,7 +374,7 @@ This eight-gate plan retains the requested scope while separating recovery from 
 
 ## 12. Phase 1 implementation checklist — active and authorized
 
-**Scope:** Phase 1 web foundation work is authorized and has proceeded in Linux without access to or dependence on the Windows SDK. The native database implementation remains blocked on the compatibility findings in section 9. Do not implement GPS tracking, background services, maps, tile requests, fake data, or Phase 2 features.
+**Scope:** Phase 1 web foundation work is authorized and has proceeded in Linux without access to or dependence on the Windows SDK. The native database implementation remains blocked on the compatibility findings in section 9. Do not implement GPS tracking, background services, maps, tile requests, fake data, or Phase 2 features. For the requirement-to-file mapping and current statuses, see [the Phase 1 requirement map](PHASE1-REQUIREMENT-MAP.md).
 
 ### A. Environment and dependency compatibility gate
 
@@ -399,11 +399,10 @@ This eight-gate plan retains the requested scope while separating recovery from 
 
 - [x] Run `npm ci`, `npm run build`, `npm test` and `tsc --noEmit -p tsconfig.app.json` using the pinned Node/npm runtime. Production build, strict type check and the three web tests passed.
 - [x] Run `npx cap sync android`; the Capacitor Android platform was generated and sync completed.
-- [ ] Run the Android debug build with JDK 21 and SDK 37. It was not run on this Linux host. Windows command: from the repository root, set `ANDROID_HOME` and `ANDROID_SDK_ROOT` to the installed local SDK location, verify `java -version` reports JDK 21, then run `Set-Location .\android; .\gradlew.bat --version; .\gradlew.bat assembleDebug`.
+- [ ] Run the Android debug build with JDK 21 and SDK 37. It was not run on this Linux host; see the PowerShell commands and local SDK prerequisites in [README](../README.md#windows-verification-commands-powershell).
 - [ ] Verify Room schema export, fresh-install creation, migration, transaction rollback and workout-to-location/segment cascade deletion on Android. Not performed because no Room implementation/toolchain tuple is approved.
 - [ ] Verify an offline, database-backed genuine empty state on Android. Not performed; the current preview correctly reports native storage as unavailable.
 - [x] Scan source, generated web assets and tracked/unignored files for credential patterns; none were found and `MAPTILER_API_KEY` is empty. No application logs are persisted, and source inspection found no tile-request/download or geolocation implementation. OSM policy/User-Agent compliance remains unverified.
 - [x] Report all passed checks and limitations. Stop after Phase 1; do not begin Phase 2 without separate explicit approval.
 
-**Current result:** Angular/Ionic/Capacitor web foundation, responsive navigation and honest dashboard/feature placeholders are implemented. The Java Capacitor shell was generated and synced. The native Kotlin/Room/KSP/Location compatibility gate is unresolved, so Room schema v1, native database bridge, database-backed dashboard, settings persistence and Room operation tests remain unimplemented. No GPS, timers, calculations, fake workouts, maps, tile requests, login/backend, or Phase 2 behavior was added.
-ake workouts, maps, tile requests, login/backend, or Phase 2 behavior was added.
+**Current result:** Angular/Ionic/Capacitor web foundation, responsive navigation and honest dashboard/feature placeholders are implemented; web build/tests and Capacitor sync passed as recorded in `README.md`. The Java Capacitor shell was generated and synced, but Android compilation/device/database tests were not run. The native Kotlin/Room/KSP/Location compatibility gate is unresolved, so Room schema v1, a functioning database bridge, a database-backed dashboard, settings persistence and Room tests remain unimplemented. No GPS, timers, calculations, fake workouts, maps, tile requests, login/backend, second workout database or Phase 2 behavior was added.
