@@ -1,0 +1,77 @@
+<ion-app>
+  <div class="app-frame">
+    <aside class="sidebar" aria-label="Application sidebar">
+      <a class="brand" routerLink="/home" aria-label="R-C-Fitness home">
+        <span class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 40 40" fill="none">
+            <path d="M20 3.5 36.5 13v14L20 36.5 3.5 27V13L20 3.5Z" fill="currentColor" />
+            <path d="m11 22 5.3-6.5 4.1 8 3.5-5h5.1" stroke="#122018" stroke-width="2.7" stroke-linecap="round" stroke-linejoin="round" />
+          </svg>
+        </span>
+        <span class="brand-copy"><strong>R-C-Fitness</strong><small>MOVE WITH INTENTION</small></span>
+      </a>
+
+      <p class="nav-caption">WORKSPACE</p>
+      <nav class="sidebar-nav" aria-label="Primary navigation">
+        <a class="nav-link" routerLink="/home" routerLinkActive="is-active" [routerLinkActiveOptions]="{ exact: true }">
+          <app-icon name="home" /><span>Overview</span><span class="nav-active-mark"></span>
+        </a>
+        <a class="nav-link" routerLink="/history" routerLinkActive="is-active">
+          <app-icon name="history" /><span>History</span>
+        </a>
+        <a class="nav-link" routerLink="/statistics" routerLinkActive="is-active">
+          <app-icon name="chart" /><span>Insights</span>
+        </a>
+        <a class="nav-link" routerLink="/settings" routerLinkActive="is-active">
+          <app-icon name="settings" /><span>Preferences</span>
+        </a>
+      </nav>
+
+      <div class="sidebar-bottom">
+        <div class="sidebar-status"><span class="status-dot"></span><span>PHASE 1 PREVIEW</span></div>
+        <a class="help-link" routerLink="/permissions"><app-icon name="shield" /><span>Privacy &amp; permissions</span></a>
+        <p class="sidebar-version">Built for your next outside.</p>
+      </div>
+    </aside>
+
+    <div class="app-main">
+      <header class="topbar">
+        <a class="mobile-brand" routerLink="/home" aria-label="R-C-Fitness home">
+          <span class="brand-mark" aria-hidden="true">
+            <svg viewBox="0 0 40 40" fill="none">
+              <path d="M20 3.5 36.5 13v14L20 36.5 3.5 27V13L20 3.5Z" fill="currentColor" />
+              <path d="m11 22 5.3-6.5 4.1 8 3.5-5h5.1" stroke="#122018" stroke-width="2.7" stroke-linecap="round" stroke-linejoin="round" />
+            </svg>
+          </span>
+          <strong>R-C-Fitness</strong>
+        </a>
+        <div class="topbar-left">
+          <span class="topbar-context">YOUR MOVEMENT, YOUR PACE</span>
+        </div>
+        <div class="topbar-right">
+          <span class="preview-pill"><span class="preview-pulse"></span>FOUNDATION PREVIEW</span>
+          <a class="topbar-action" routerLink="/activities">Choose activity <app-icon name="arrow" /></a>
+        </div>
+      </header>
+
+      <main class="page-stage">
+        <ion-router-outlet></ion-router-outlet>
+      </main>
+    </div>
+
+    <nav class="mobile-nav" aria-label="Primary navigation">
+      <a routerLink="/home" routerLinkActive="is-active" [routerLinkActiveOptions]="{ exact: true }" aria-label="Overview">
+        <app-icon name="home" /><span>Home</span>
+      </a>
+      <a routerLink="/history" routerLinkActive="is-active" aria-label="History">
+        <app-icon name="history" /><span>History</span>
+      </a>
+      <a routerLink="/statistics" routerLinkActive="is-active" aria-label="Insights">
+        <app-icon name="chart" /><span>Insights</span>
+      </a>
+      <a routerLink="/settings" routerLinkActive="is-active" aria-label="Preferences">
+        <app-icon name="settings" /><span>Settings</span>
+      </a>
+    </nav>
+  </div>
+</ion-app>

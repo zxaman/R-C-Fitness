@@ -1,0 +1,134 @@
+.placeholder-page {
+  display: grid;
+  min-height: min(720px, calc(100dvh - 5rem));
+  grid-template-columns: minmax(160px, 0.65fr) minmax(0, 1.35fr);
+  align-items: center;
+  gap: clamp(2rem, 7vw, 6rem);
+  padding-block: clamp(3rem, 8vw, 7rem);
+}
+
+.placeholder-orbit {
+  position: relative;
+  display: grid;
+  width: min(100%, 290px);
+  aspect-ratio: 1;
+  place-items: center;
+  justify-self: center;
+}
+
+.orbit {
+  position: absolute;
+  inset: 9%;
+  border: 1px solid var(--app-border-strong);
+  border-radius: 50%;
+  transform: rotate(-24deg) scaleY(0.7);
+}
+
+.orbit-one {
+  inset: 0;
+  transform: rotate(30deg) scaleY(0.62);
+}
+
+.orbit-two {
+  border-color: rgb(182 243 107 / 22%);
+  transform: rotate(-34deg) scaleY(0.95);
+}
+
+.orbit-core {
+  display: grid;
+  width: 5.5rem;
+  height: 5.5rem;
+  place-items: center;
+  border: 1px solid rgb(182 243 107 / 35%);
+  border-radius: 1.7rem;
+  background: radial-gradient(circle at 30% 20%, rgb(182 243 107 / 20%), var(--app-surface) 75%);
+  color: var(--app-accent);
+  box-shadow: 0 2rem 5rem rgb(0 0 0 / 18%);
+  transform: rotate(-8deg);
+}
+
+.orbit-core app-icon {
+  width: 2rem;
+  height: 2rem;
+  transform: rotate(8deg);
+}
+
+.placeholder-copy {
+  max-width: 590px;
+}
+
+.placeholder-copy h1 {
+  max-width: 13ch;
+  margin: 0;
+  color: var(--app-text);
+  font-size: clamp(2.5rem, 5vw, 4.5rem);
+  font-weight: 720;
+  letter-spacing: -0.065em;
+  line-height: 0.98;
+}
+
+.placeholder-description {
+  max-width: 40rem;
+  margin: 1.3rem 0 0;
+  color: var(--app-muted);
+  font-size: clamp(1rem, 1.45vw, 1.2rem);
+  line-height: 1.65;
+}
+
+.placeholder-note {
+  display: flex;
+  max-width: 39rem;
+  align-items: flex-start;
+  gap: 0.85rem;
+  margin: 2rem 0 1.6rem;
+  padding: 1.1rem 1.2rem;
+  border: 1px solid var(--app-border);
+  border-radius: 1rem;
+  background: var(--app-surface);
+}
+
+.note-icon {
+  display: grid;
+  width: 1.9rem;
+  height: 1.9rem;
+  flex: none;
+  place-items: center;
+  border-radius: 0.65rem;
+  background: rgb(182 243 107 / 10%);
+  color: var(--app-accent);
+}
+
+.note-icon app-icon {
+  width: 1.1rem;
+  height: 1.1rem;
+}
+
+.placeholder-note p {
+  margin: 0;
+  color: var(--app-muted);
+  font-size: 0.88rem;
+  line-height: 1.55;
+}
+
+@media (max-width: 700px) {
+  .placeholder-page {
+    min-height: auto;
+    grid-template-columns: 1fr;
+    gap: 1.4rem;
+    padding-block: 2.7rem;
+  }
+
+  .placeholder-orbit {
+    width: min(54vw, 210px);
+  }
+
+  .orbit-core {
+    width: 4.4rem;
+    height: 4.4rem;
+    border-radius: 1.35rem;
+  }
+
+  .placeholder-copy h1 {
+    font-size: clamp(2.4rem, 11vw, 3.4rem);
+  }
+}

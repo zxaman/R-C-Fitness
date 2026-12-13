@@ -1,7 +1,108 @@
 # R-C-Fitness
 
-Offline-first Android running, walking and cycling tracker. Workouts are recorded and stored locally; internet is optional for tracking and required only for online map tiles.
+An offline-first Android fitness tracker for running, walking and cycling. The intended source of truth for workouts and preferences is a local Android Room database; Angular talks to it only through a typed Capacitor bridge. Maps, GPS tracking and any network tile requests are outside the current Phase 1 implementation.
 
-See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for the system architecture, project structure, dependency compatibility, SQLite schema, Android permissions, map-provider/key risks, testing requirements and phase checklist.
+See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for the full architecture, schema requirements, native compatibility gate, privacy constraints, roadmap and test plan.
 
-**Current status:** Phase 1 architecture and foundation plan documented. No feature code or mock GPS implementation has been generated. Phase 2 remains blocked pending approval.
+## Phase 1 status
+
+The approved Linux workflow has produced the Angular/Ionic/Capacitor web foundation, a responsive app shell and navigation, activity selection, route placeholders, local preference/permission guidance placeholders, and a dashboard that handles loading, native-storage-unavailable, query-error, genuinely-empty and populated states separately. The UI never seeds sample workouts or statistics. It shows an empty state only after a successful native query returns no rows.
+
+A Capacitor Android Java shell was generated from `@capacitor/android@9.2.0` and synced. **It is not a Room-backed app yet:** Kotlin/KSP/Room/Google Play Services Location compatibility with the pinned Android toolchain is unresolved. No native Room schema, Kotlin database bridge, persistent settings or real database operations have been implemented or claimed. In the web preview the dashboard honestly reports that the Android database plugin is unavailable.
+
+No GPS collection, location permission prompt, timer, distance/speed/pace/calorie calculation, background service, map, tile request, fake workout, login, backend or Phase 2 feature has been added. Do not begin Phase 2 without separate explicit approval.
+
+## Approved stack
+
+- Node.js `24.15.0` (`.nvmrc`) and npm `12.0.2` (`packageManager` / `engines`).
+- Angular framework, CLI, build and compiler packages `21.2.11` (kept aligned); TypeScript `5.9.3`, RxJS `7.8.2`, Zone.js `0.16.4`.
+- Ionic Angular `9.1.0`; Capacitor Core/CLI/Android `9.2.0`, Capacitor App `9.0.2`.
+- Leaflet `1.9.4` and `@types/leaflet` `1.9.23` are installed for later map work; Phase 1 does not instantiate Leaflet or request tiles.
+- Sass `1.109.0`; Vitest `4.1.12` and jsdom `28.1.0` for the web test runner.
+- The generated Android shell uses AGP `9.4.1`, Gradle wrapper `9.8.2`, min SDK `26`, compile/target SDK `37`, and Java source/target `21`, as specified by the Capacitor 9.2.0 template.
+
+### Native compatibility gate — unresolved
+
+Official metadata checked on 2026-12-13 did not establish a verified Kotlin/Room/KSP/Play Services Location combination for AGP `9.4.1`, Gradle `9.8.2`, JDK `21` and SDK `37`:
+
+- Kotlin's published compatibility table gives KGP `2.4.21` a fully supported maximum of Gradle `9.7.0` / AGP `9.3.1`; it does not cover the requested target. The current documentation row for KGP `2.5.0` contains unresolved placeholders, so that release is not treated as proof.
+- KSP `2.3.15` declares minimums of Gradle `8.13+` and KGP `2.2.10+`; those minimums do not prove the required AGP/Room compatibility.
+- AndroidX mainline's version catalog lists Room3 `3.1.0-rc01`, which is not sufficient evidence for selecting a stable Room artifact and processor for this app.
+- No exact `play-services-location` version is selected because the required current Google Maven metadata was not verified.
+
+No native versions are guessed or silently substituted. See the evidence links and details in [section 9 of the architecture](docs/ARCHITECTURE.md#9-dependency-and-android-compatibility-list). The web build does not depend on a Windows SDK; the native database work remains stopped at this gate.
+
+## Getting started
+
+Use the pinned Node/npm versions. `engine-strict=true` is enabled so an incompatible runtime fails early.
+
+```sh
+# With nvm (or another Node version manager)
+nvm install 24.15.0
+nvm use 24.15.0
+npm install --global npm@12.0.2
+node --version   # v24.15.0
+npm --version    # 12.0.2
+
+npm ci
+npm run start
+```
+
+`npm run start` serves the Angular development preview on `0.0.0.0` and allows the Arena preview host; it is for development only, not a production server. The browser preview has no native Room plugin, so it displays the storage-unavailable state rather than fabricating an empty database.
+
+Useful commands:
+
+```sh
+npm test
+npm run build
+./node_modules/.bin/tsc --noEmit -p tsconfig.app.json
+npx cap sync android
+```
+
+`npx cap sync android` copies the latest web build into the generated Android shell and updates Capacitor plugins. Do not commit the generated copied web assets, local SDK paths or build outputs.
+
+## Android shell verification
+
+The Linux workflow verified Capacitor platform generation and sync without accessing the Windows SDK. It did **not** run an Android compilation because this sandbox has no Java/Android SDK. On Windows, after installing JDK 21 and Android SDK Platform/Build Tools 37 and setting `ANDROID_HOME` and `ANDROID_SDK_ROOT` to the local SDK location, use PowerShell from the repository root:
+
+```powershell
+java -version  # Must report JDK 21
+
+Set-Location .\android
+.\gradlew.bat --version
+.\gradlew.bat assembleDebug
+```
+
+This would verify only the current Capacitor Java shell; it cannot verify Room because the native Room implementation is intentionally not present. Once the native compatibility gate is resolved, the real Room build and database tests must be added and run before claiming a database-backed dashboard.
+
+## Repository structure
+
+```text
+android/                        Capacitor 9.2.0 Java shell and Gradle wrapper
+src/app/
+  core/models/                   Typed activity, settings and workout-summary models
+  core/native/                   Typed JavaScript plugin contract (no Kotlin Room plugin yet)
+  core/services/                 Dashboard-facing Capacitor data boundary
+  features/dashboard/            Honest native-storage and empty/error states
+  features/activity-selection/   Running, walking and cycling selection
+  features/placeholder/          Workout/history/settings/map/permission placeholders
+  shared/components/app-icon/    Inline SVG icon component
+  theme/                         Shared SCSS theme
+src/environments/                Non-secret environment flags
+public/                          Static web assets
+docs/ARCHITECTURE.md             Architecture, native gate, schema and verification plan
+```
+
+## Verification record
+
+Verified with the pinned Node.js `24.15.0` / npm `12.0.2` runtime on Linux (the host defaults were Node `22.22.3` / npm `10.9.8`):
+
+- `npm ci` — passed from `package-lock.json`.
+- `npm run build` — passed; Angular production output is `dist/r-c-fitness`, 525.02 kB raw initial bundle / 141.47 kB estimated transfer.
+- `npm test` — passed, 3 web tests.
+- `tsc --noEmit -p tsconfig.app.json` — passed.
+- `npx cap add android` and `npx cap sync android` — passed using the Capacitor 9.2.0 template; one Android plugin (`@capacitor/app@9.0.2`) was detected.
+- Android `assembleDebug`, Room schema/migration/CRUD/rollback/cascade tests, offline native empty-state verification and physical-device tests — **not performed**.
+- No MapTiler key or map-tile integration is configured. OSM mobile User-Agent/cache-policy compliance is unverified and no OSM requests are enabled.
+
+Security note (2026-12-13): npm audit reported **30 findings** in the full dependency tree (2 low, 15 moderate, 12 high, 1 critical); `npm audit --omit=dev` reported **6** (2 moderate, 4 high), including advisories affecting the explicitly pinned Angular `21.2.11` packages. The pinned versions were not changed because the approved stack specifies `21.2.11`; this is **not a clean audit**. Review the advisories and approve a same-line patch update before relying on this as a production release. `npm ci` also warned that install scripts for several optional native build dependencies were blocked by npm's script-approval defaults; the verified web build and tests still passed.

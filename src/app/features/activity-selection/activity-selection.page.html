@@ -1,0 +1,23 @@
+<section class="activity-selection-page page-shell">
+  <header class="selection-header">
+    <a class="back-link" routerLink="/home"><app-icon name="chevron" /> Back to overview</a>
+    <p class="eyebrow">CHOOSE YOUR KIND OF OUTSIDE</p>
+    <h1>What sounds good <span>today?</span></h1>
+    <p class="selection-intro">Pick a movement style to preview the planned workout flow. You can change your mind any time.</p>
+  </header>
+
+  <div class="activity-options" role="group" aria-label="Choose an activity type">
+    @for (option of options; track option.type) {
+      <button class="activity-option" type="button" [class.is-selected]="selectedActivity() === option.type" [attr.aria-pressed]="selectedActivity() === option.type" (click)="selectedActivity.set(option.type)">
+        <span class="option-icon"><app-icon [name]="iconFor(option.type)" /></span>
+        <span class="option-copy"><strong>{{ option.title }}</strong><small>{{ option.description }}</small></span>
+        <span class="option-check" aria-hidden="true"></span>
+      </button>
+    }
+  </div>
+
+  <div class="selection-footer">
+    <div class="preview-message"><app-icon name="shield" /><span>Phase 1 preview · no timer, location request or workout will start.</span></div>
+    <a class="button button-primary" [routerLink]="'/workout'" [queryParams]="{ activity: selectedActivity() }">Continue to preview <app-icon name="arrow" /></a>
+  </div>
+</section>

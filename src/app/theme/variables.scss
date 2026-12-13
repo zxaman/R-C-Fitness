@@ -1,0 +1,45 @@
+:root {
+  color-scheme: dark;
+  --app-background: #101820;
+  --app-sidebar: #0c141a;
+  --app-surface: #19242d;
+  --app-surface-raised: #202e38;
+  --app-text: #f3f6f4;
+  --app-muted: #a8b4b8;
+  --app-accent: #b6f36b;
+  --app-accent-contrast: #16210f;
+  --app-border: rgb(255 255 255 / 9%);
+  --app-border-strong: rgb(255 255 255 / 16%);
+  --ion-color-primary: #b6f36b;
+  --ion-color-primary-rgb: 182, 243, 107;
+  --ion-color-primary-contrast: #16210f;
+  --ion-color-primary-contrast-rgb: 22, 33, 15;
+  --ion-color-primary-shade: #a0d65e;
+  --ion-color-primary-tint: #bef47a;
+  --ion-background-color: var(--app-background);
+  --ion-text-color: var(--app-text);
+}
+
+@media (prefers-color-scheme: light) {
+  :root {
+    color-scheme: light;
+    --app-background: #f3f6f2;
+    --app-sidebar: #eaf0e7;
+    --app-surface: #ffffff;
+    --app-surface-raised: #edf2ea;
+    --app-text: #17221c;
+    --app-muted: #53625a;
+    --app-accent: #78b832;
+    --app-accent-contrast: #10200b;
+    --app-border: rgb(20 35 25 / 12%);
+    --app-border-strong: rgb(20 35 25 / 20%);
+    --ion-color-primary: #78b832;
+    --ion-color-primary-rgb: 120, 184, 50;
+    --ion-color-primary-contrast: #10200b;
+    --ion-color-primary-contrast-rgb: 16, 32, 11;
+    --ion-color-primary-shade: #6aa32c;
+    --ion-color-primary-tint: #86c148;
+    --ion-background-color: var(--app-background);
+    --ion-text-color: var(--app-text);
+  }
+}
