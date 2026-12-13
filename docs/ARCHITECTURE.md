@@ -1,19 +1,21 @@
 # Offline-First Running & Cycling Tracker — Architecture
 
-**Status:** Phase 1 architecture proposal
+**Status:** Architecture refinements incorporated; Phase 1 implementation awaits approval.
 
 **Target:** Android
 
-**Scope of this document:** Foundation and design only. It does not claim that GPS tracking, background tracking, maps, or database features have been implemented.
+**Scope of this document:** Architecture and implementation plan only. No runnable app, GPS tracking, foreground service, map UI or database implementation is claimed here.
 
 ## 1. Confirmed product constraints
 
-- Angular 21, Ionic, TypeScript, Capacitor and Kotlin where native Android behavior is required.
+- Angular 21, Ionic, TypeScript, Capacitor and Kotlin for native Android behavior.
 - Workouts, route points, timers, calculations, history and statistics are local-first and do not require internet, login, registration, a subscription or a backend.
-- GPS recording must continue when the screen is locked or the app is backgrounded.
+- Kotlin Android `WorkoutForegroundService` is the sole owner of active GPS tracking; Android Room/SQLite is the single source of truth for workout data.
+- GPS recording must continue when the screen is locked or the app is backgrounded. No mock GPS coordinates or fake workout records are used by the application.
+- The GPS quality indicator uses the accuracy and freshness of actual Android location fixes. Permission denial, disabled location services, no fix and poor accuracy have distinct UI states.
 - Map basemaps require internet. Users can select OpenStreetMap or MapTiler.
 - There are no map-region downloads, tile prefetches, MBTiles packs or app-managed offline tile storage.
-- Map-provider settings and attribution are local. GPS route points are not sent to map providers.
+- Map-provider settings and attribution are local. GPS route points are not sent to map providers; ordinary tile requests can disclose the viewed area and client IP.
 
 ## 2. System architecture
 
@@ -45,6 +47,7 @@ Online map layer (optional to workouts)
 4. **No fabricated route data.** Distance uses accepted GPS coordinates and a Haversine calculation. Invalid fixes and jumps are retained with a quality flag if useful for diagnosis, but do not add distance or appear in the accepted route.
 5. **Metric calculations have one owner.** Native Kotlin is authoritative for distance, speed, pace and calorie estimates so calculations continue when Angular is suspended. Angular displays native results and does not reimplement them.
 6. **No offline map feature.** The app will not expose a region-download UI or maintain a tile database. Live tile requests follow the selected provider's terms and HTTP caching directives; the app does not promise that cached tiles will work offline.
+7. **GPS quality is measured, not simulated.** The UI receives the reported horizontal accuracy and age of real Android `Location` fixes. It must not display a fabricated signal score or silently count poor fixes.
 
 ### Native tracking lifecycle
 
@@ -122,7 +125,7 @@ Use standalone Angular components and lazy feature routes. Keep activity selecti
 |---|---|
 | `WorkoutService` | Application-level start/pause/resume/finish/discard commands; exposes the current workout through Signals. It does not implement a GPS watcher. |
 | `BackgroundTrackingService` | Typed wrapper around native service commands, active-session queries and native workout events. |
-| `LocationTrackingService` | Converts native location/status events into typed RxJS streams; unsubscribes with component/service lifetime. It is not the Android collector. |
+| `LocationTrackingService` | Converts native location/status events into typed RxJS streams, including actual accuracy in metres and fix age for the GPS-quality indicator; distinguishes no fix, poor accuracy, permission denial and disabled location services. It is not the Android collector. |
 | `DatabaseService` | Typed Capacitor bridge to Room repositories and transactions. No direct DB access from components. |
 | `WorkoutHistoryService` | Local history/detail queries, filters, sorts and delete requests. |
 | `StatisticsService` | Requests local SQL/Room aggregates for dashboard and analytics; no cloud source. |
@@ -135,7 +138,7 @@ Use standalone Angular components and lazy feature routes. Keep activity selecti
 | Native component | Responsibility |
 |---|---|
 | `WorkoutForegroundService` | Owns the active session while the app is backgrounded; requests location updates, maintains the ongoing notification and handles notification actions. Enforces a single service/session. |
-| `LocationProvider` | Uses Fused Location Provider where available and Android `LocationManager` as a fallback. Reports real fixes and provider/GPS state; no fabricated positions. |
+| `LocationProvider` | Uses Fused Location Provider where available and Android `LocationManager` as a fallback. Reports real `Location` fixes, reported accuracy, fix age and provider/services state; no fabricated positions. |
 | `WorkoutEngine` | Coordinates active/paused/interrupted/completed states, monotonic timer segments and transactional summary updates. |
 | `DistanceCalculationService` | Filters inaccurate fixes/jumps and adds Haversine segment distances only between eligible fixes. |
 | `SpeedCalculationService` | Derives current, average and maximum speed from valid fixes and elapsed time, with outlier handling. |
@@ -160,6 +163,17 @@ Android location provider
 ```
 
 Every persisted location contains latitude, longitude, recorded time, accuracy and optional altitude/speed. Add `distanceEligible`, sequence and rejection metadata so bad fixes are distinguishable from accepted route points. The native database remains authoritative if the UI misses events.
+
+### GPS quality indicator and unavailable states
+
+Expose a typed native status with `permissionDenied`, `locationServicesDisabled`, `searching`, `good`, `fair`, `poor` and `lost` states, plus `accuracyMeters` and `fixAgeMs` when available. The UI should display the actual horizontal accuracy (for example, “±8 m”) and a freshness-aware label. “Good/fair/poor” thresholds are configurable and tested; they are not claimed to be satellite signal bars. A stale fix becomes `lost` based on fix age, not an invented coordinate.
+
+- **Permission denied:** explain why precise location is needed; provide a retry or app-settings route. Do not start a location-dependent session as though it were tracking.
+- **Location services disabled:** show a clear warning and an Android location-settings action. If disabled during an active workout, preserve the route, continue the timer and resume fix processing only when real fixes return.
+- **No fix yet / GPS unavailable:** show `searching` or `lost`; do not draw or persist placeholder coordinates. An active timer may continue, but no distance is added without eligible fixes.
+- **Poor accuracy:** show the reported accuracy and warning; persist the sample with its quality metadata if useful, but do not let it contribute to route distance until it passes the configured filter.
+
+Use the reported `Location.accuracy` value (with `hasAccuracy()` checked) and fix timestamp/elapsed-realtime age. Distance eligibility has its own tested threshold; the display band is not itself the distance filter.
 
 ### Screen lock, backgrounding and recovery
 
@@ -187,7 +201,7 @@ Request only what the chosen behavior needs. Start tracking from the visible app
 
 The Android manifest must declare a `location` foreground-service type. Start it while the app is visible to comply with Android background-start and while-in-use location restrictions. If notification permission is denied on Android 13+, explain the consequence and provide a settings path; do not silently claim that the ongoing notification is visible.
 
-Capacitor Android 8.7.1 package metadata specifies defaults of min SDK 24, compile/target SDK 36, Java source/target 21 and Android Gradle Plugin 8.13.0. Use the matching generated Capacitor Gradle template, JDK 21 and Android SDK 36; review target-SDK permission behavior again when building/releasing.
+The verified Capacitor Android 9.2.0 template uses Android Gradle Plugin (AGP) 9.4.1, Gradle wrapper 9.8.2, min SDK 26, compile/target SDK 37 and Java source/target 21. Use JDK 21 and install Android SDK Platform 37; use the generated Gradle wrapper rather than independently guessing a Gradle version. Confirm the user's installed Android Studio, JDK and SDK meet these requirements before adding native dependencies. The current coding sandbox has no Java/Android SDK installed, so no Android build is claimed.
 
 ## 7. Initial SQLite schema (Room, version 1)
 
@@ -242,61 +256,80 @@ Use Room migrations, foreign keys and transactions. Deleting a workout deletes i
 
 - Render routes with Leaflet polylines from locally stored accepted points. The polyline itself is local; tile imagery is requested online.
 - Provide a `MapProvider` abstraction with `osm` and `maptiler` implementations. Switching providers replaces the Leaflet tile layer and updates the persisted preference and attribution.
-- OSM uses the public tile service only for ordinary interactive display, with visible OpenStreetMap attribution and its current tile-usage policy respected. It has no application SLA and is not a general-purpose bulk tile host. Confirm the mobile/WebView request behavior satisfies its identification and caching rules; if not, use an OSM-data-based tile provider rather than disguising requests. Do not bulk request, prefetch, download regions or build a tile cache.
+- The proposed OSM endpoint is `https://tile.openstreetmap.org/{z}/{x}/{y}.png`. It is conditionally suitable for ordinary interactive mobile display only when the app complies with the [OpenStreetMap tile usage policy](https://operations.osmfoundation.org/policies/tiles/): visible attribution, an identifiable app User-Agent, provider-directed HTTP caching, and no bulk requests, prefetching or offline downloads. The public service has no app SLA and is not a general-purpose tile host.
+- Leaflet image requests do not allow a per-request User-Agent, so the Android WebView must append a stable app name/version identifier to its User-Agent. Verify the actual outgoing request on-device before enabling the OSM option. If that identification or any current policy condition cannot be met, do not call the public endpoint; select an OSM-data-based tile host whose mobile terms permit this use instead. Never disguise or spoof the client identity.
 - MapTiler uses a configured style/tile endpoint and the required MapTiler attribution. Do not add a MapTiler SDK unless Leaflet cannot meet the specific tile/style requirement.
 - If there is no connection, show a clear “Map needs internet” state. The workout timer, GPS service, persistence and controls continue; map failure must not pause or stop tracking.
 - Normal map rendering necessarily transfers tile images. The app will not offer region downloads or maintain its own offline tile store, and it will not claim that incidental HTTP/WebView cache entries constitute offline maps. Respect provider cache headers; if “no tile bytes may persist at all” is required, resolve that separately because it can conflict with provider cache rules.
 
 ### MapTiler key and location privacy risks
 
-A client-side MapTiler key in an APK/WebView is **not a secret**. Environment files and build-time injection prevent accidental source-control exposure but do not protect a key from extraction. Use a public/client key only, apply provider-supported application/origin/style restrictions and quotas, monitor usage, rotate it if abused, and never embed a private/server key. Confirm restrictions work for the production Capacitor origin and Android package; if the provider cannot apply useful mobile restrictions, accept the exposure explicitly or omit MapTiler rather than pretending the key is hidden. Do not log full tile URLs containing the key.
+A client-side MapTiler key in an APK/WebView is **not a secret** and can be extracted from the built bundle. Nevertheless, it must never be committed to source control or printed in build/runtime logs. Supply it through a local/CI environment variable (for example `MAPTILER_API_KEY`), keep local secret files ignored, redact CI output, and scan the repository/history before release. Build-time injection prevents accidental source-control exposure; it does not hide the key in the APK.
+
+Use only a public/client key, apply provider-supported application/origin/style restrictions and quotas, monitor usage, and rotate it if abused; never embed a private/server key. Verify restrictions against the production Capacitor origin and Android package. Do not store the key in Room, settings, screenshots, error reports or full logged tile URLs. If MapTiler cannot apply useful restrictions to the mobile client, explicitly accept the public-key exposure or omit that provider rather than claiming the key is secret.
 
 Tile requests disclose the client IP and tile coordinates/viewport to the chosen provider. When the map follows a live workout, tile coordinates can reveal approximate location even though GPS samples are never uploaded. Explain this in privacy information, let users switch providers or hide the basemap, and do not send route geometry or workout records to either provider. Disable Android cloud backup for the private workout database unless an explicit user-controlled backup feature is later approved.
 
 ## 9. Dependency and Android compatibility list
 
-Compatibility metadata checked against npm registry on 2026-12-13. Recommended baseline is selected to work with this workspace's Node `v22.22.0` and npm `10.9.8`.
+Compatibility metadata checked on 2026-12-13 against the user-specified target environment: Node.js `24.15.0`, npm `12.0.2` and Angular CLI `21.2.11`. No dependencies have been installed. Versions below do not downgrade the specified Node/npm/Angular CLI.
 
-### Required npm packages
+### npm / web toolchain
 
-| Package | Proposed version line | Notes |
+| Package/tool | Proposed version | Compatibility finding |
 |---|---:|---|
-| `@angular/core`, `common`, `compiler`, `forms`, `router`, `platform-browser` | `21.2.27` / aligned `21.2.x` | Keep Angular framework packages aligned. |
-| `@angular/cli`, `@angular/build`, `@angular/compiler-cli` | aligned `21.2.x` | Angular CLI/build setup. Compiler metadata accepts TS `>=5.9 <6.1`; Angular build metadata accepts TS `<6.0`, so use TypeScript 5.9.x. |
-| `typescript` | `5.9.x` | Satisfies the Angular 21.2 compiler/build ranges. |
-| `rxjs` | `7.8.x` | Satisfies Angular and Ionic peer ranges. |
-| `zone.js` | `0.16.x` | Angular 21.2 accepts `~0.15` or `~0.16`; choose 0.16.x. |
-| `@ionic/angular` | `9.1.0` | Declared peers include Angular >=18, RxJS >=7.5 and Zone.js >=0.13; Angular 21 fits. |
-| `@capacitor/core`, `@capacitor/cli`, `@capacitor/android` | `8.7.1` | Keep all Capacitor packages on the same version line; Android peer requires core `^8.7.0`. CLI requires Node >=22. |
-| `@capacitor/app` | `8.1.2` | Optional official lifecycle plugin; peer accepts Capacitor >=8. Useful for app resume/state events, not background tracking. |
-| `leaflet` | `1.9.4` | Map and route layer. |
-| `@types/leaflet` | `1.9.23` | Development types. |
-| `sass` | current compatible 1.x | SCSS build support. |
+| Node.js | `24.15.0` | Within Angular CLI 21.2.11's `^20.19.0 || ^22.12.0 || >=24.0.0` range and Capacitor CLI 9.2.0's `>=24.0.0` requirement. |
+| npm | `12.0.2` | Satisfies Angular CLI's declared npm `>=8.0.0` range. |
+| `@angular/cli` and Angular framework/build/compiler packages | `21.2.11` aligned | The requested CLI release exists. Keep core/common/compiler/forms/router/platform-browser/build/compiler-cli on the same patch. |
+| TypeScript | `5.9.x` | Angular compiler-cli 21.2.11 accepts `>=5.9 <6.1`; Angular build 21.2.11 accepts `>=5.9 <6.0`, so 5.9.x is the common range. |
+| RxJS | `7.8.x` | Satisfies Angular 21 and Ionic's `>=7.5.0` peer requirement. |
+| Zone.js | `0.16.x` | Angular 21.2.11 accepts `~0.15.0` or `~0.16.0`; Ionic accepts `>=0.13.0`. |
+| `@ionic/angular` | `9.1.0` | Declared Angular peer is `>=18.0.0`; RxJS/Zone.js peers also include the selected ranges. |
+| `@capacitor/core`, `@capacitor/cli`, `@capacitor/android` | `9.2.0` | Keep versions aligned. `@capacitor/android` peers on core `^9.2.0`; CLI requires Node >=24, met by 24.15.0. |
+| `@capacitor/app` | `9.0.2` | Official lifecycle plugin; peer accepts Capacitor >=9. It is not the GPS tracker. |
+| `leaflet`, `@types/leaflet` | `1.9.4`, `1.9.23` | Leaflet route/map layer and TypeScript declarations. |
+| `sass` | compatible stable 1.x | SCSS compilation. |
 
-Ionic Angular 9.1.0 already depends on Ionic Core and Ionicons; avoid adding duplicate Ionic packages. Use Angular's built-in SVG/CSS for small charts initially rather than adding a chart library.
+Ionic Angular includes Ionic Core and Ionicons; do not add duplicate Ionic packages. Small charts can initially use Angular SVG/CSS, avoiding a chart dependency. MapTiler needs no additional JS SDK for the planned Leaflet tile layer.
 
-### Native Android dependencies
+### Native Android compatibility
 
-- AndroidX Room runtime/KTX and its Kotlin compiler integration (KSP or the supported compiler plugin chosen by the generated Android template). Pin a mutually compatible Room/Kotlin/KSP set when the Android project is generated; keep schema exports in Git.
-- `com.google.android.gms:play-services-location` for `FusedLocationProviderClient`, with the Android platform `LocationManager` fallback. Location fixes do not require internet at workout time. Verify the Google Play services runtime on target phones; fallback remains available on devices without it.
-- Capacitor custom Kotlin plugins for tracking and typed Room access. Do not add `@capacitor/geolocation` as the background tracker.
+The Capacitor 9.2.0 Android package/template was inspected. Its current template pins:
 
-`@capacitor-community/sqlite` 8.1.1 declares a peer range of Capacitor >=8, but it is **not selected**: a JavaScript-owned DB plugin would create a second access path for a service that must persist while the WebView is gone. `androidx.room` remains the sole workout SQLite owner.
+| Component | Capacitor 9.2.0 template requirement |
+|---|---|
+| Android Gradle Plugin | `9.4.1` |
+| Gradle wrapper | `9.8.2` |
+| Android min SDK | `26` |
+| Android compile/target SDK | `37` |
+| JDK / Java source target | JDK `21`, Java source/target `21` |
 
-Capacitor 9.2.0 exists but its package metadata requires Node >=24. This proposal uses Capacitor 8.7.1 to match the current Node 22 workspace and the verified Capacitor 8 plugin line. If adopting Capacitor 9 is preferred, upgrade Node to 24 and re-run all plugin/Gradle compatibility checks before implementation.
+Use those template values unless a verified compatibility issue requires a documented change. The user has not provided installed Android Studio, JDK, SDK or Kotlin/Room versions. The current coding sandbox itself reports Node `22.22.3`, npm `10.9.8`, and no Java or Android SDK; therefore metadata compatibility was checked, but no Android build or local-environment compatibility claim is made.
+
+Before installing native dependencies, Phase 1 must confirm the actual machine has JDK 21 and Android SDK Platform 37 and that its Android Studio/Gradle setup supports AGP 9.4.1. Then select and verify a compatible Kotlin compiler/build integration, Room release and KSP version against that exact AGP/Gradle/JDK combination. The Capacitor starter template is Java-based; adding Kotlin and Room is a separate native-build decision and must pass a minimal Gradle compile/migration smoke test before being accepted. Do not guess or silently fall back to older AGP, SDK, Kotlin or Capacitor versions.
+
+- Use AndroidX Room as the only workout-data SQLite owner, with schema exports and migrations. Do not add `@capacitor-community/sqlite` or a second JavaScript-owned workout database.
+- Add `com.google.android.gms:play-services-location` only for the native Fused Location implementation; retain Android `LocationManager` fallback and verify Play Services availability on target phones. GPS fixes do not require internet.
+- Implement custom Capacitor 9 Kotlin plugins for the foreground service and typed Room access. Do not use `@capacitor/geolocation` as a substitute for a service.
+
+### Compatibility gate result
+
+Verified from package/template metadata: Node 24.15.0 + npm 12.0.2 + Angular CLI/framework 21.2.11 + Ionic Angular 9.1.0 + Capacitor 9.2.0 are peer/engine-compatible. Capacitor's Android template baseline is known as above. Exact Kotlin/Room/KSP compatibility and the user's installed Android Studio/JDK/SDK remain **pre-install checks**, not assumed facts. No native dependency will be installed until those checks pass.
 
 ## 10. Technical risks and verification requirements
 
 | Risk | Mitigation / acceptance evidence |
 |---|---|
 | OEM battery management, Android background-start rules or OS process kill | Start FGS from visible UI; persistent notification; native persistence/recovery; test multiple physical manufacturers and do not promise recovery after force-stop. |
-| GPS drift, poor accuracy, location jumps or a slow cold fix without assisted data | Filter using accuracy, elapsed time and plausible activity speed; retain quality metadata; compare recorded route/distance against known routes. GPS does not require internet, but a cold first fix can take longer. |
+| GPS drift, poor accuracy, location jumps or a slow cold fix without assisted data | Filter using real accuracy, elapsed time and plausible activity speed; retain quality metadata; compare recorded route/distance against known routes. GPS does not require internet, but a cold first fix can take longer. |
+| Misleading GPS signal indicator | Display Android's reported horizontal accuracy and fix age; separate no-fix, stale/lost, poor accuracy, permission-denied and services-disabled states. Never synthesize signal values. |
 | Fused provider unavailable | Exercise `LocationManager` fallback on a device without working Play Services. |
 | Notification/location permission denial | Permission guidance and explicit blocked/limited state; no silent “tracking” UI. |
 | Reboot or time/zone changes | Monotonic segment clock, boot identifier and interrupted recovery; test reboot and manual clock/time-zone changes. |
 | SQLite corruption, failed writes or migration | Room transactions, schema exports, migration tests, durable point writes and clear error/recovery UI. Never silently discard a failed location write. |
-| Map provider/key limits or service policy changes | Provider adapter, attribution, usage-policy review, restricted public MapTiler key, quotas and a usable OSM alternative. |
-| Map request privacy | Explain provider/IP/tile-coordinate disclosure; never include workout route payloads in requests. |
+| OSM mobile tile policy or service availability | Identify the app in WebView requests, honor attribution/cache directives, avoid bulk requests and verify actual on-device requests; retain MapTiler as a selectable alternative. |
+| Map provider/key limits or service policy changes | Provider adapter, attribution, restricted public MapTiler key, quotas and a usable OSM alternative. |
+| Map request privacy / key leakage | Explain provider/IP/tile-coordinate disclosure; never send workout routes; keep key out of source control and logs and verify release restrictions. |
 | Battery consumption | Measure 60+ minute runs with screen locked; tune request interval/accuracy and compare modes on physical hardware. |
 
 ### Required testing before claiming background tracking works
@@ -306,31 +339,57 @@ Capacitor 9.2.0 exists but its package metadata requires Node >=24. This proposa
 3. Use notification pause/finish actions and verify only one service/session exists.
 4. Kill the app process and test recovery. Separately issue a force-stop: record that Android intentionally stops the service and verify data survives for recovery after the user relaunches.
 5. Reboot during a workout and verify the session is marked interrupted with no invented points/time across the gap.
-6. Disable location services, deny precise location and deny notification permission; verify explanations and safe behavior.
+6. Disable location services, deny precise location and deny notification permission; verify separate explanations, settings actions and safe behavior. Feed real fixes with known reported accuracies and stale/no-fix intervals on device; confirm the indicator shows actual accuracy and never fabricates a quality value.
 7. Compare route shape and measured distance against a known route; inspect rejected points, outliers, pace, speed and elapsed/moving duration.
 8. Verify Room migration, transaction rollback and cascade deletion; reopen history and dashboard while offline.
-9. Switch OSM ↔ MapTiler online; verify attribution, key restrictions and offline-map-unavailable UI. Confirm there is no region-download UI or app-managed tile store.
+9. Switch OSM ↔ MapTiler online; verify attribution, the OSM mobile User-Agent/cache policy, MapTiler key restrictions and offline-map-unavailable UI. Scan source, build logs and release artifacts for an unintended committed/logged key. Confirm there is no region-download UI or app-managed tile store.
 10. Measure battery and repeat on more than one Android manufacturer. Browser preview/emulator results do not prove physical-device FGS behavior.
 
 No physical-device results are claimed by this architecture document.
 
-## 11. Implementation checklist and approval gate
+## 11. Eight-phase development roadmap
 
-### Phase 1 — architecture and foundation
+1. **Foundation:** Angular/Ionic/Capacitor project, Android shell, navigation, theme, folder structure and Room schema/migrations. Dashboard starts from real local queries and an empty state; no fake workout data.
+2. **Basic workout tracking:** Real location permission flow and native location acquisition for running, walking and cycling; the Kotlin location Foreground Service is already the sole owner of GPS collection, even while the UI is visible. Add timer, accuracy filtering, Haversine distance, speed/pace/calorie calculations and Room persistence; initially verify the tracking path while the app is foregrounded.
+3. **Reliable Android background tracking:** Harden the same Foreground Service for screen-lock/app-switch lifecycle, location service type/permissions, persistent notification/actions, process restart and physical-device background tests. Do not introduce a JavaScript GPS watcher.
+4. **Recovery and reliability:** Process/service termination, interrupted sessions/reboot, GPS unavailable/poor accuracy, permission/location-services changes, duplicate-service protection, database failures and battery testing.
+5. **Workout history and details:** Local history, route details, filters/sorts, transactional deletion and route rendering.
+6. **Statistics and analytics:** Daily/weekly/monthly/lifetime summaries, activity totals, records, frequency and offline charts from Room data.
+7. **Online maps and provider switching:** Leaflet with selectable OSM/MapTiler live tile layers, attribution, OSM mobile-policy validation and protected MapTiler-key handling. No map downloads, prefetch or app-managed tile storage.
+8. **Production hardening and release:** Permission/privacy review, migration and failure hardening, physical-device test matrix, battery/performance checks, release signing and APK validation.
 
-- [x] Confirm Android-only target, Angular/Ionic/Capacitor/Kotlin direction, offline workout constraint, OSM/MapTiler switch, and no offline tiles.
-- [x] Document native-owned tracking, Room schema, permissions, map/key risks, folder layout and compatibility baseline.
-- [ ] Review and approve this architecture.
-- [ ] After approval, scaffold Angular/Ionic/Capacitor with aligned versions and the documented lazy route/folder layout.
-- [ ] Add native Room v1 entities/DAOs/migration and typed Capacitor data bridge; verify insert/query/transaction/delete on Android.
-- [ ] Add app shell, permission guidance routes, map-provider setting and empty dashboard state without mock workouts or fake GPS.
-- [ ] Build the Angular bundle and Android debug APK; record SDK/Gradle versions and test migrations.
+This eight-gate plan retains the requested scope while separating recovery from background-service work and history from analytics. Map functionality is online-only by decision.
 
-### Phase 2 — real workout tracking (blocked until approval)
+## 12. Phase 1 implementation checklist — approval required
 
-- [ ] Implement real native location acquisition and permission preflight.
-- [ ] Implement the native workout engine, filtering, Haversine distance, speed/pace/calorie estimates and transactional writes.
-- [ ] Implement the location foreground service and persistent notification/actions; validate on physical Android devices.
-- [ ] Implement active-session recovery and the GPS-off/poor-signal/permission-denied flows.
+**Phase 1 scope:** establish and verify the application foundation only. Do not implement active GPS tracking or claim background tracking until later phases. No code changes will be made until this exact checklist is approved.
 
-**Phase 2 must not begin until this architecture is approved.** No critical GPS/background feature is represented by a mock in the proposed design.
+### A. Environment and dependency compatibility gate
+
+- [ ] Run `node --version`, `npm --version` and `ng version`; confirm `v24.15.0`, `12.0.2` and Angular CLI `21.2.11`. Keep Angular framework/build/compiler packages aligned to `21.2.11`; use TypeScript 5.9.x, RxJS 7.8.x and Zone.js 0.16.x.
+- [ ] Run `java -version` and `sdkmanager --list` (or inspect SDK Platforms/Tools in Android Studio); confirm JDK 21 and Android SDK Platform/Build Tools 37. Confirm Android Studio can use AGP 9.4.1 and the generated Gradle wrapper 9.8.2; min SDK is 26.
+- [ ] Before adding native dependencies, record the exact Kotlin compiler/build integration, Room release, KSP/compiler-plugin version and `play-services-location` version, and verify their published compatibility with AGP 9.4.1, Gradle 9.8.2, JDK 21 and SDK 37. Run a minimal Android compile/migration smoke check before locking them. Do not downgrade the requested toolchain; if a verified incompatibility requires a change, document the evidence and request approval first.
+- [ ] Validate the OSM mobile tile-policy requirements and prove the Android WebView sends the planned app-identifying User-Agent and respects provider caching before enabling the OSM provider. This is a Phase 7 feature, but its service choice is a Phase 1 architecture gate.
+- [ ] Define `MAPTILER_API_KEY` injection from an untracked local/CI environment source, add secret-file exclusions, and add source/log checks. Never commit or log an actual key; do not put one in Room or Angular source files.
+
+### B. Project and database foundation
+
+- [ ] Scaffold the standalone Angular 21.2.11 + Ionic 9.1.0 project with SCSS and Capacitor 9.2.0; add only the compatible dependencies selected in section 9. Keep `package-lock.json` under version control.
+- [ ] Add/sync the Android platform from the Capacitor 9.2.0 template; use the verified AGP/Gradle/JDK/SDK baseline and confirm the debug Android build.
+- [ ] Create the documented Angular folder structure, app shell, lazy route skeleton and shared theme. Keep components presentation-focused and use Signals/RxJS through typed service boundaries.
+- [ ] Implement Room schema version 1: `workouts`, `workout_locations`, `workout_segments` and `app_settings`, including enums/constraints, foreign keys, cascade deletion, requested indexes, schema export and a non-destructive migration test.
+- [ ] Add the typed Capacitor data bridge to Room. Verify create/query/update/delete and transaction behavior on Android; components must not access SQL directly.
+- [ ] Add a dashboard shell that queries Room and displays a genuine empty state. Do not seed fake workout records or mock GPS coordinates.
+- [ ] Add settings storage for units/theme/default activity and map-provider selection. Do not implement tile requests or map downloads in Phase 1.
+- [ ] Add permission-guidance/navigation placeholders without requesting location at startup. The actual runtime GPS permission flow belongs to Phase 2.
+
+### C. Phase 1 verification and exit criteria
+
+- [ ] Run `npm ci`, `npm run build` (or the exact Angular CLI production-build script added to `package.json`) and static/type checks using the pinned toolchain.
+- [ ] Run `npx cap sync android`, then `cd android && ./gradlew assembleDebug` (Windows: `gradlew.bat assembleDebug`) with the verified JDK/SDK/Gradle versions.
+- [ ] Verify Room schema export, fresh-install creation, migration behavior, transaction rollback and workout-to-location/segment cascade deletion.
+- [ ] Verify the app opens to a database-backed empty state offline; no fake records or GPS provider are present.
+- [ ] Verify no MapTiler key is tracked or emitted in logs; record the OSM mobile-policy/User-Agent decision without enabling unverified tile traffic.
+- [ ] Report build/test results and any environment limitations. Stop after Phase 1 and request separate approval before Phase 2.
+
+**Approval gate:** wait for approval of this Phase 1 checklist before making application code changes. Phase 2 must not start until Phase 1 is implemented and verified and the user explicitly approves proceeding.
