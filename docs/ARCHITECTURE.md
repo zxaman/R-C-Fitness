@@ -311,6 +311,8 @@ The Capacitor Android platform was generated from the installed `@capacitor/andr
 
 #### Kotlin / Room / KSP / Google Play Services Location review (2026-12-13)
 
+See [the dated native compatibility investigation](NATIVE-COMPATIBILITY-INVESTIGATION.md) for source URLs, checked dates, version evidence, POM gaps and the smallest bounded toolchain proposal.
+
 The native dependency tuple is **not approved or selected** because official metadata does not establish a compatible set for AGP `9.4.1`, Gradle `9.8.2`, JDK `21` and SDK `37`:
 
 - The [Kotlin Gradle compatibility table](https://github.com/JetBrains/kotlin-web-site/blob/89ff1774808e2443a66a2265e079c0b44cf8a20c/docs/topics/gradle/gradle-configure-project.md) gives KGP `2.4.21` a fully supported range through Gradle `9.7.0` and AGP `9.3.1`, which does not cover this target. A [Kotlin `2.5.0` release](https://github.com/JetBrains/kotlin/releases/tag/v2.5.0) exists, but the corresponding KGP `2.5.0` bounds in the current official docs source are unresolved template placeholders; they are not evidence of compatibility.
