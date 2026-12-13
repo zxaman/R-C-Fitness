@@ -20,6 +20,8 @@ $RunStartedUtc = [DateTime]::UtcNow
 $RunId = $RunStartedUtc.ToString("yyyyMMdd'T'HHmmssfff'Z'", [System.Globalization.CultureInfo]::InvariantCulture)
 $RunDirectory = Join-Path $OutputDirectory ("run-{0}" -f $RunId)
 $ReportPath = Join-Path $OutputDirectory 'RETRIEVAL-REPORT.md'
+$RunLogPath = Join-Path $RunDirectory 'RETRIEVAL-LOG.md'
+$ZipPath = Join-Path $OutputDirectory 'native-metadata-results.zip'
 
 $MavenCentralBase = 'https://repo.maven.apache.org/maven2'
 $GoogleMavenBase = 'https://dl.google.com/dl/android/maven2'
@@ -28,6 +30,8 @@ $script:HttpClient = $null
 $script:RunDirectory = $RunDirectory
 $script:OutputDirectory = $OutputDirectory
 $script:ReportPath = $ReportPath
+$script:RunLogPath = $RunLogPath
+$script:ZipPath = $ZipPath
 $script:TimeoutSeconds = $TimeoutSeconds
 
 New-Item -ItemType Directory -Path $OutputDirectory -Force | Out-Null
@@ -379,6 +383,8 @@ function Write-RetrievalReport {
     $lines.Add(('- Timeout per request: `{0}` seconds' -f $script:TimeoutSeconds))
     $lines.Add(('- Output directory: `{0}`' -f (Get-ReportPathLabel -Path $script:OutputDirectory)))
     $lines.Add(('- Raw-response run directory: `{0}`' -f (Get-ReportPathLabel -Path $script:RunDirectory)))
+    $lines.Add(('- Run retrieval log: `{0}`' -f (Get-ReportPathLabel -Path $script:RunLogPath)))
+    $lines.Add(('- ZIP output: `{0}`' -f (Get-ReportPathLabel -Path $script:ZipPath)))
     $lines.Add(('- HTTP 2xx responses saved: **{0}**' -f $retrieved.Count))
     $lines.Add(('- Failed, unparseable or unselected items: **{0}**' -f $notRetrieved.Count))
     $lines.Add('')
@@ -422,7 +428,52 @@ function Write-RetrievalReport {
     $lines.Add('- Review the saved POMs and the Kotlin/KSP/AGP/Gradle compatibility sources together before recommending or adding any dependency.')
 
     $encoding = [System.Text.UTF8Encoding]::new($false)
-    [System.IO.File]::WriteAllText($script:ReportPath, ($lines -join [Environment]::NewLine), $encoding)
+    $reportText = $lines -join [Environment]::NewLine
+    [System.IO.File]::WriteAllText($script:ReportPath, $reportText, $encoding)
+    [System.IO.File]::WriteAllText($script:RunLogPath, $reportText, $encoding)
+}
+
+function New-MetadataResultsArchive {
+    Add-Type -AssemblyName System.IO.Compression -ErrorAction Stop
+    Add-Type -AssemblyName System.IO.Compression.FileSystem -ErrorAction Stop
+
+    if ([System.IO.File]::Exists($script:ZipPath)) {
+        [System.IO.File]::Delete($script:ZipPath)
+    }
+
+    $archive = $null
+    try {
+        $archive = [System.IO.Compression.ZipFile]::Open(
+            $script:ZipPath,
+            [System.IO.Compression.ZipArchiveMode]::Create
+        )
+
+        [void][System.IO.Compression.ZipFileExtensions]::CreateEntryFromFile(
+            $archive,
+            $script:ReportPath,
+            'RETRIEVAL-REPORT.md',
+            [System.IO.Compression.CompressionLevel]::Optimal
+        )
+
+        $runFolderName = [System.IO.Path]::GetFileName($script:RunDirectory)
+        $runPrefix = $script:RunDirectory + [System.IO.Path]::DirectorySeparatorChar
+        $runFiles = @(Get-ChildItem -LiteralPath $script:RunDirectory -File -Recurse -Force)
+        foreach ($file in $runFiles) {
+            $relativePath = $file.FullName.Substring($runPrefix.Length).Replace('\', '/')
+            $entryName = '{0}/{1}' -f $runFolderName, $relativePath
+            [void][System.IO.Compression.ZipFileExtensions]::CreateEntryFromFile(
+                $archive,
+                $file.FullName,
+                $entryName,
+                [System.IO.Compression.CompressionLevel]::Optimal
+            )
+        }
+    }
+    finally {
+        if ($null -ne $archive) {
+            $archive.Dispose()
+        }
+    }
 }
 
 $ArtifactSpecs = @(
@@ -595,10 +646,50 @@ finally {
 
 Write-RetrievalReport
 
+try {
+    New-MetadataResultsArchive
+    Write-Host ('ZIP: {0}' -f $ZipPath)
+}
+catch {
+    $archiveError = Get-RootErrorMessage -Exception $_.Exception
+    $now = [DateTime]::UtcNow.ToString('o', [System.Globalization.CultureInfo]::InvariantCulture)
+    Add-ReportRecord `
+        -StartedAtUtc $now `
+        -CompletedAtUtc $now `
+        -Stage 'Archive' `
+        -Artifact 'native-metadata-results.zip' `
+        -Version '' `
+        -SourceUrl '' `
+        -HttpStatusCode '' `
+        -HttpStatusText '' `
+        -Result 'Archive failure' `
+        -ResponseBytes 0 `
+        -SavedResponse '' `
+        -Details $archiveError
+    Write-Warning ('Could not create the results ZIP: {0}' -f $archiveError)
+
+    try {
+        if ([System.IO.File]::Exists($script:ZipPath)) {
+            [System.IO.File]::Delete($script:ZipPath)
+        }
+    }
+    catch {
+        Write-Warning ('Could not remove a partial ZIP archive: {0}' -f (Get-RootErrorMessage -Exception $_.Exception))
+    }
+
+    try {
+        Write-RetrievalReport
+    }
+    catch {
+        Write-Warning ('Could not update the retrieval report after the ZIP failure: {0}' -f (Get-RootErrorMessage -Exception $_.Exception))
+    }
+}
+
 $finalRecords = @($script:Records.ToArray())
 $retrievedCount = @($finalRecords | Where-Object { $_.Result -eq 'Retrieved' }).Count
 $issueCount = @($finalRecords | Where-Object { $_.Result -ne 'Retrieved' }).Count
 Write-Host ''
 Write-Host ('Retrieval complete: {0} response(s) saved; {1} failure/selection record(s).' -f $retrievedCount, $issueCount)
 Write-Host ('Report: {0}' -f $ReportPath)
+Write-Host ('Run log: {0}' -f $RunLogPath)
 Write-Host ('Raw responses: {0}' -f $RunDirectory)

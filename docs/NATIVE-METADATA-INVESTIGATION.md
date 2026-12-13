@@ -44,7 +44,7 @@ It downloads `maven-metadata.xml` for:
 
 Kotlin `2.5.0` and KSP `2.3.15` are investigation candidates only, not approved dependencies. The script filters Room to stable numeric `2.x` releases and does not query or use Room3.
 
-The script records version indexes, fixed-candidate POM attempts, stable-version selection outcomes, HTTP codes, timestamps, source URLs, byte counts, response paths and errors. It saves raw successful responses and raw HTTP error bodies. Network or artifact failures are recorded per request and do not stop later artifact requests. It does not install dependencies, invoke Gradle/npm, read or print environment variables, or change project configuration. For older Windows PowerShell/.NET Framework defaults, it enables TLS 1.2 only in the script's PowerShell process; this is not a persistent system setting.
+The script records version indexes, fixed-candidate POM attempts, stable-version selection outcomes, HTTP codes, timestamps, source URLs, byte counts, response paths and errors. It saves raw successful responses and raw HTTP error bodies. Network or artifact failures are recorded per request and do not stop later artifact requests. Every run also writes a `RETRIEVAL-LOG.md` inside its timestamped run folder and creates/overwrites `native-metadata-results.zip` containing the root report and that complete run folder. ZIP creation failures are recorded in the report when possible. The script does not install dependencies, invoke Gradle/npm, read or print environment variables, or change project configuration. For older Windows PowerShell/.NET Framework defaults, it enables TLS 1.2 only in the script's PowerShell process; this is not a persistent system setting.
 
 ## 4. Official evidence available before the Windows retrieval
 
@@ -70,25 +70,17 @@ No complete dependency combination is established by those sources. No compatibi
 
 This matrix distinguishes official compatibility documentation from artifact existence. No experimental Android build was run in the Linux workspace.
 
-## 6. Run the retrieval script on Windows
+## 6. One-command Windows workflow
 
-From the repository root in Windows PowerShell:
+After pulling/checking out the updated branch, open Windows PowerShell at the project root and run this single command:
 
 ```powershell
-node --version
-npm --version
 .\scripts\check-native-metadata.ps1
 ```
 
-The first two commands record the installed Node/npm versions for the separate web toolchain; they are not prerequisites for metadata retrieval. The script itself uses Windows PowerShell and .NET `HttpClient`, not Node packages. To change its per-request timeout (default 30 seconds), for example:
+That is the only command needed to perform retrieval, write the report and per-run log, and build the ZIP. The script creates its output folders automatically and records failed requests instead of stopping the remaining requests. It does not require Node/npm, an Android SDK, JDK, emulator, device, dependency install or Gradle invocation. The per-request timeout defaults to 30 seconds.
 
-```powershell
-.\scripts\check-native-metadata.ps1 -TimeoutSeconds 60
-```
-
-The script creates its output directories automatically. It does not require an Android SDK, JDK, emulator, device, dependency install or Gradle invocation.
-
-## 7. Expected output and files to share
+## 7. Output locations and the one ZIP to upload
 
 The default output root is:
 
@@ -96,12 +88,14 @@ The default output root is:
 investigation/native-metadata/
 ```
 
-Each run receives a UTC timestamped subdirectory such as `run-20261213T101530123Z/` (the name includes milliseconds), with repository/group/artifact paths underneath, for example:
+Every run creates a UTC timestamped folder with milliseconds, for example `run-20261213T101530123Z/`. After the script finishes, the output layout is:
 
 ```text
 investigation/native-metadata/
   RETRIEVAL-REPORT.md
+  native-metadata-results.zip
   run-<UTC timestamp>/
+    RETRIEVAL-LOG.md
     maven-central/org/jetbrains/kotlin/kotlin-gradle-plugin/maven-metadata.xml
     maven-central/org/jetbrains/kotlin/kotlin-gradle-plugin/2.5.0/kotlin-gradle-plugin-2.5.0.pom
     maven-central/org/jetbrains/kotlin/kotlin-compiler-embeddable/...
@@ -111,15 +105,15 @@ investigation/native-metadata/
     google-maven/com/google/android/gms/play-services-location/...
 ```
 
-Share `RETRIEVAL-REPORT.md` and the complete `run-<UTC timestamp>` folder. The report records the actual retrieval time, URLs, HTTP codes, saved paths and failures. Paths inside the report are relative (to avoid exposing the local Windows profile path); the completion messages in the PowerShell console print the local absolute destinations. If the server returns a non-2xx response, its raw response body is saved with an `.http-<status>.body` suffix. If no HTTP response arrives, the report records the network/timeout error without inventing a status code.
+Upload **only** `investigation/native-metadata/native-metadata-results.zip`. It contains the root `RETRIEVAL-REPORT.md` plus the complete run folder for that execution (including its `RETRIEVAL-LOG.md`, all downloaded files, and any saved HTTP error bodies). The ZIP is recreated on each execution and includes only that run, not older timestamped runs. The root report records actual UTC retrieval times, URLs, HTTP statuses, paths and errors; its file paths are relative so they do not expose the local Windows profile path. The PowerShell console prints the full local paths when the run finishes. If a request gets a non-2xx response, its response body is saved with an `.http-<status>.body` suffix. A network failure with no HTTP response is recorded without inventing a status code.
 
-The entire `/investigation/native-metadata/` directory is ignored by Git. Do not force-add it; it contains local downloaded vendor metadata and POMs. No metadata response, POM, or retrieval report was generated by this task because the script has not been executed; the default output directory is currently empty.
+The entire `/investigation/native-metadata/` directory, including the ZIP, is ignored by Git. The script has not been run in this workspace: no Maven metadata, POM, retrieval report, or ZIP has been generated here. Those results must be created by running the command on your Windows machine.
 
 ## 8. Exact changes made in this task
 
-- **Created:** `scripts/check-native-metadata.ps1` — Windows retrieval script for the six metadata indexes, fixed Kotlin/KSP candidate POMs, latest stable Room 2.x runtime/compiler POMs, and latest stable Play Services Location POM.
-- **Created:** this document, `docs/NATIVE-METADATA-INVESTIGATION.md`.
-- **Modified:** `.gitignore` to exclude `/investigation/native-metadata/`.
+- **Modified:** `scripts/check-native-metadata.ps1` to write both the root report and per-run log, then create `native-metadata-results.zip` containing the report and current run folder. Archive failures are added to the report when possible.
+- **Modified:** this document, `docs/NATIVE-METADATA-INVESTIGATION.md`, with the one-command workflow and exact report, run-folder, log and ZIP paths.
+- **Unchanged:** `.gitignore` already ignores `/investigation/native-metadata/` from the preceding merged change; no generated outputs are committed.
 - **Not modified:** `README.md`, `docs/ARCHITECTURE.md`, `docs/PHASE1-REQUIREMENT-MAP.md`, package manifests/lockfiles, Capacitor configuration, Gradle files, Android source and dependency versions.
 
 ## 9. Commands executed and actual results
