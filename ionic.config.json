@@ -1,0 +1,7 @@
+{
+  "name": "R-C-Fitness",
+  "type": "angular",
+  "integrations": {
+    "capacitor": {}
+  }
+}

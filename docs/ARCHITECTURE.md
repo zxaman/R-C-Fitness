@@ -201,7 +201,7 @@ Request only what the chosen behavior needs. Start tracking from the visible app
 
 The Android manifest must declare a `location` foreground-service type. Start it while the app is visible to comply with Android background-start and while-in-use location restrictions. If notification permission is denied on Android 13+, explain the consequence and provide a settings path; do not silently claim that the ongoing notification is visible.
 
-The verified Capacitor Android 9.2.0 template uses Android Gradle Plugin (AGP) 9.4.1, Gradle wrapper 9.8.2, min SDK 26, compile/target SDK 37 and Java source/target 21. Use JDK 21 and install Android SDK Platform 37; use the generated Gradle wrapper rather than independently guessing a Gradle version. Confirm the user's installed Android Studio, JDK and SDK meet these requirements before adding native dependencies. The current coding sandbox has no Java/Android SDK installed, so no Android build is claimed.
+The generated Capacitor Android 9.2.0 Java shell uses Android Gradle Plugin (AGP) 9.4.1, Gradle wrapper 9.8.2, min SDK 26, compile/target SDK 37 and Java source/target 21. These values apply only when compiling Android; the Linux Angular/Ionic workflow does not use or require the Windows SDK. The shell was generated and synced without an Android build. JDK 21 and Android SDK Platform/Build Tools 37 are required for a later Android compile; use the generated Gradle wrapper and do not guess or change its version.
 
 ## 7. Initial SQLite schema (Room, version 1)
 
@@ -272,23 +272,26 @@ Tile requests disclose the client IP and tile coordinates/viewport to the chosen
 
 ## 9. Dependency and Android compatibility list
 
-Compatibility metadata checked on 2026-12-13 against the user-specified target environment: Node.js `24.15.0`, npm `12.0.2` and Angular CLI `21.2.11`. No dependencies have been installed. Versions below do not downgrade the specified Node/npm/Angular CLI.
+Compatibility metadata was checked on 2026-12-13 against the requested web toolchain. The host defaults are Node `22.22.3` and npm `10.9.8`; the web install, tests and build used a separately downloaded Node `24.15.0` / npm `12.0.2` runtime, not the host defaults. `npm ci` completed from the committed lockfile. Versions below preserve the approved Angular patch and do not downgrade the specified toolchain.
 
-### npm / web toolchain
+### npm / web toolchain (installed and verified in Linux)
 
-| Package/tool | Proposed version | Compatibility finding |
+| Package/tool | Selected version | Compatibility / verification |
 |---|---:|---|
-| Node.js | `24.15.0` | Within Angular CLI 21.2.11's `^20.19.0 || ^22.12.0 || >=24.0.0` range and Capacitor CLI 9.2.0's `>=24.0.0` requirement. |
-| npm | `12.0.2` | Satisfies Angular CLI's declared npm `>=8.0.0` range. |
-| `@angular/cli` and Angular framework/build/compiler packages | `21.2.11` aligned | The requested CLI release exists. Keep core/common/compiler/forms/router/platform-browser/build/compiler-cli on the same patch. |
-| TypeScript | `5.9.x` | Angular compiler-cli 21.2.11 accepts `>=5.9 <6.1`; Angular build 21.2.11 accepts `>=5.9 <6.0`, so 5.9.x is the common range. |
-| RxJS | `7.8.x` | Satisfies Angular 21 and Ionic's `>=7.5.0` peer requirement. |
-| Zone.js | `0.16.x` | Angular 21.2.11 accepts `~0.15.0` or `~0.16.0`; Ionic accepts `>=0.13.0`. |
-| `@ionic/angular` | `9.1.0` | Declared Angular peer is `>=18.0.0`; RxJS/Zone.js peers also include the selected ranges. |
-| `@capacitor/core`, `@capacitor/cli`, `@capacitor/android` | `9.2.0` | Keep versions aligned. `@capacitor/android` peers on core `^9.2.0`; CLI requires Node >=24, met by 24.15.0. |
-| `@capacitor/app` | `9.0.2` | Official lifecycle plugin; peer accepts Capacitor >=9. It is not the GPS tracker. |
-| `leaflet`, `@types/leaflet` | `1.9.4`, `1.9.23` | Leaflet route/map layer and TypeScript declarations. |
-| `sass` | compatible stable 1.x | SCSS compilation. |
+| Node.js | `24.15.0` | Within Angular CLI 21.2.11's `^20.19.0 || ^22.12.0 || >=24.0.0` range and Capacitor CLI 9.2.0's `>=24.0.0` requirement. Pinned in `.nvmrc` and `package.json`. |
+| npm | `12.0.2` | Satisfies Angular CLI's declared npm `>=8.0.0` range. The repo enforces the requested engine range. |
+| `@angular/cli` and Angular framework/build/compiler packages | `21.2.11` aligned | Installed from the lockfile; CLI, core/common/compiler/forms/router/platform-browser/build/compiler-cli are aligned. |
+| TypeScript | `5.9.3` | Angular compiler-cli 21.2.11 accepts `>=5.9 <6.1`; Angular build 21.2.11 accepts `>=5.9 <6.0`. `tsc --noEmit` passed. |
+| RxJS | `7.8.2` | Satisfies Angular 21 and Ionic's `>=7.5.0` peer requirement. |
+| Zone.js | `0.16.4` | Angular 21.2.11 accepts `~0.15.0` or `~0.16.0`; Ionic accepts `>=0.13.0`. |
+| `@ionic/angular` | `9.1.0` | Installed; declared Angular peer is `>=18.0.0`; RxJS/Zone.js peers include the selected ranges. |
+| `@capacitor/core`, `@capacitor/cli`, `@capacitor/android` | `9.2.0` | Installed and aligned. `@capacitor/android` peers on core `^9.2.0`; CLI requires Node >=24. |
+| `@capacitor/app` | `9.0.2` | Installed lifecycle plugin; it is not the GPS tracker. |
+| `leaflet`, `@types/leaflet` | `1.9.4`, `1.9.23` | Installed for later route/map work; Phase 1 makes no tile requests. |
+| `sass` | `1.109.0` | Installed stable Sass 1.x for SCSS. |
+| `vitest`, `jsdom` | `4.1.12`, `28.1.0` | Installed test-runner dependencies; `npm test` passed (3 tests). |
+
+`npm run build` passed with an initial bundle of 525.02 kB raw / 141.47 kB estimated transfer. `npm audit` on 2026-12-13 reported 30 findings (2 low, 15 moderate, 12 high, 1 critical); `npm audit --omit=dev` reported 6 (2 moderate, 4 high). The audit identifies advisories in pinned Angular `21.2.11` and build-tool transitive dependencies, with non-major same-line patch fixes offered by npm. The requested `21.2.11` pin was preserved; do not treat the audit as clean, and obtain approval before changing that pinned version.
 
 Ionic Angular includes Ionic Core and Ionicons; do not add duplicate Ionic packages. Small charts can initially use Angular SVG/CSS, avoiding a chart dependency. MapTiler needs no additional JS SDK for the planned Leaflet tile layer.
 
@@ -304,17 +307,26 @@ The Capacitor 9.2.0 Android package/template was inspected. Its current template
 | Android compile/target SDK | `37` |
 | JDK / Java source target | JDK `21`, Java source/target `21` |
 
-Use those template values unless a verified compatibility issue requires a documented change. The user has not provided installed Android Studio, JDK, SDK or Kotlin/Room versions. The current coding sandbox itself reports Node `22.22.3`, npm `10.9.8`, and no Java or Android SDK; therefore metadata compatibility was checked, but no Android build or local-environment compatibility claim is made.
+The Capacitor Android platform was generated from the installed `@capacitor/android@9.2.0` package and `npx cap sync android` completed in Linux. Its Java shell uses the exact template values above. The Linux host has no Java, Android SDK or `adb`; this does not block the web workflow and no Android compilation is claimed. The Windows SDK path supplied by the user was not accessed.
 
-Before installing native dependencies, Phase 1 must confirm the actual machine has JDK 21 and Android SDK Platform 37 and that its Android Studio/Gradle setup supports AGP 9.4.1. Then select and verify a compatible Kotlin compiler/build integration, Room release and KSP version against that exact AGP/Gradle/JDK combination. The Capacitor starter template is Java-based; adding Kotlin and Room is a separate native-build decision and must pass a minimal Gradle compile/migration smoke test before being accepted. Do not guess or silently fall back to older AGP, SDK, Kotlin or Capacitor versions.
+#### Kotlin / Room / KSP / Google Play Services Location review (2026-12-13)
 
-- Use AndroidX Room as the only workout-data SQLite owner, with schema exports and migrations. Do not add `@capacitor-community/sqlite` or a second JavaScript-owned workout database.
-- Add `com.google.android.gms:play-services-location` only for the native Fused Location implementation; retain Android `LocationManager` fallback and verify Play Services availability on target phones. GPS fixes do not require internet.
-- Implement custom Capacitor 9 Kotlin plugins for the foreground service and typed Room access. Do not use `@capacitor/geolocation` as a substitute for a service.
+The native dependency tuple is **not approved or selected** because official metadata does not establish a compatible set for AGP `9.4.1`, Gradle `9.8.2`, JDK `21` and SDK `37`:
+
+- The [Kotlin Gradle compatibility table](https://github.com/JetBrains/kotlin-web-site/blob/89ff1774808e2443a66a2265e079c0b44cf8a20c/docs/topics/gradle/gradle-configure-project.md) gives KGP `2.4.21` a fully supported range through Gradle `9.7.0` and AGP `9.3.1`, which does not cover this target. A [Kotlin `2.5.0` release](https://github.com/JetBrains/kotlin/releases/tag/v2.5.0) exists, but the corresponding KGP `2.5.0` bounds in the current official docs source are unresolved template placeholders; they are not evidence of compatibility.
+- The [KSP `2.3.15` release notes](https://github.com/google/ksp/releases/tag/2.3.15) state minimums of Gradle `8.13+` and KGP `2.2.10+`. Those minimums alone do not establish its fit with AGP `9.4.1`, the Room compiler and the requested target.
+- The [AndroidX mainline version catalog](https://github.com/androidx/androidx/blob/3aa45218b4116aad5f7b98578125592b350a3b82/libraryversions.toml) currently lists Room3 `3.1.0-rc01` (`androidx.room3`). That moving-main release candidate does not establish an appropriate stable Room artifact or prove compatibility for the required Room v1 schema and Kotlin bridge.
+- No `com.google.android.gms:play-services-location` version is selected. The current Google Maven artifact metadata needed to verify its Android/AGP requirements and dependency graph was not established from the available official metadata. Old Google sample declarations are not sufficient evidence for this target.
+
+Therefore no Kotlin, KSP, Room or Play Services Location dependency or Kotlin Room implementation has been added. Do not guess a tuple, silently downgrade AGP/Gradle/SDK/Capacitor, or replace Room with a JavaScript-owned database. Revisit this gate when the official release/POM metadata can prove the combination, or request approval for an explicitly documented toolchain change.
+
+- Keep AndroidX Room as the sole workout-data SQLite owner, with schema exports and migrations. Do not add `@capacitor-community/sqlite` or a second JavaScript-owned workout database.
+- Add `com.google.android.gms:play-services-location` only for the later native Fused Location implementation; retain Android `LocationManager` fallback and verify Play Services availability on target phones. GPS fixes do not require internet.
+- Implement custom Capacitor 9 Kotlin plugins for the foreground service and typed Room access only after the native compatibility gate passes. Do not use `@capacitor/geolocation` as a substitute for a service.
 
 ### Compatibility gate result
 
-Verified from package/template metadata: Node 24.15.0 + npm 12.0.2 + Angular CLI/framework 21.2.11 + Ionic Angular 9.1.0 + Capacitor 9.2.0 are peer/engine-compatible. Capacitor's Android template baseline is known as above. Exact Kotlin/Room/KSP compatibility and the user's installed Android Studio/JDK/SDK remain **pre-install checks**, not assumed facts. No native dependency will be installed until those checks pass.
+The approved web packages are pinned, installed and peer/engine-compatible; `npm ci`, strict TypeScript checking, the Angular production build and web unit tests passed with Node `24.15.0` / npm `12.0.2`. The Capacitor Android Java shell and sync also completed without an SDK. Native Kotlin/Room/KSP/Location compatibility remains **unresolved**, so the database schema, native Room bridge, and true Room-backed dashboard empty state are intentionally not implemented or claimed.
 
 ## 10. Technical risks and verification requirements
 
@@ -360,36 +372,38 @@ No physical-device results are claimed by this architecture document.
 
 This eight-gate plan retains the requested scope while separating recovery from background-service work and history from analytics. Map functionality is online-only by decision.
 
-## 12. Phase 1 implementation checklist — approval required
+## 12. Phase 1 implementation checklist — active and authorized
 
-**Phase 1 scope:** establish and verify the application foundation only. Do not implement active GPS tracking or claim background tracking until later phases. No code changes will be made until this exact checklist is approved.
+**Scope:** Phase 1 web foundation work is authorized and has proceeded in Linux without access to or dependence on the Windows SDK. The native database implementation remains blocked on the compatibility findings in section 9. Do not implement GPS tracking, background services, maps, tile requests, fake data, or Phase 2 features.
 
 ### A. Environment and dependency compatibility gate
 
-- [ ] Run `node --version`, `npm --version` and `ng version`; confirm `v24.15.0`, `12.0.2` and Angular CLI `21.2.11`. Keep Angular framework/build/compiler packages aligned to `21.2.11`; use TypeScript 5.9.x, RxJS 7.8.x and Zone.js 0.16.x.
-- [ ] Run `java -version` and `sdkmanager --list` (or inspect SDK Platforms/Tools in Android Studio); confirm JDK 21 and Android SDK Platform/Build Tools 37. Confirm Android Studio can use AGP 9.4.1 and the generated Gradle wrapper 9.8.2; min SDK is 26.
-- [ ] Before adding native dependencies, record the exact Kotlin compiler/build integration, Room release, KSP/compiler-plugin version and `play-services-location` version, and verify their published compatibility with AGP 9.4.1, Gradle 9.8.2, JDK 21 and SDK 37. Run a minimal Android compile/migration smoke check before locking them. Do not downgrade the requested toolchain; if a verified incompatibility requires a change, document the evidence and request approval first.
-- [ ] Validate the OSM mobile tile-policy requirements and prove the Android WebView sends the planned app-identifying User-Agent and respects provider caching before enabling the OSM provider. This is a Phase 7 feature, but its service choice is a Phase 1 architecture gate.
-- [ ] Define `MAPTILER_API_KEY` injection from an untracked local/CI environment source, add secret-file exclusions, and add source/log checks. Never commit or log an actual key; do not put one in Room or Angular source files.
+- [x] Use Node `24.15.0`, npm `12.0.2` and Angular CLI/framework/build/compiler `21.2.11`; keep Angular packages aligned and use TypeScript `5.9.x`, RxJS `7.8.x`, Zone.js `0.16.x`, Ionic Angular `9.1.0` and Capacitor `9.2.0`. The host defaults are Node `22.22.3` / npm `10.9.8`; the verified web workflow used the separate pinned runtime.
+- [ ] Verify JDK 21, Android SDK Platform/Build Tools 37 and Android Studio compatibility on Windows. The Linux host has no Java or Android SDK, and this does not block the web workflow; no Android compilation is claimed.
+- [ ] Resolve the Kotlin/KGP, Room, KSP and `play-services-location` tuple using current official metadata for AGP `9.4.1`, Gradle `9.8.2`, JDK 21 and SDK 37. This remains blocked; do not add or guess native versions. If authoritative evidence requires changing the user-pinned toolchain, document the evidence and request approval before making that change.
+- [ ] Validate the OSM mobile tile-policy requirements and prove the Android WebView sends the planned app-identifying User-Agent and respects provider caching before enabling OSM. This is a later map feature; no tile traffic is enabled in Phase 1.
+- [ ] Keep MapTiler key injection on an untracked local/CI source and exclude secrets. `.env.example` is blank/documentary only; no real key or map request exists. Do not store a key in Room or Angular source.
 
 ### B. Project and database foundation
 
-- [ ] Scaffold the standalone Angular 21.2.11 + Ionic 9.1.0 project with SCSS and Capacitor 9.2.0; add only the compatible dependencies selected in section 9. Keep `package-lock.json` under version control.
-- [ ] Add/sync the Android platform from the Capacitor 9.2.0 template; use the verified AGP/Gradle/JDK/SDK baseline and confirm the debug Android build.
-- [ ] Create the documented Angular folder structure, app shell, lazy route skeleton and shared theme. Keep components presentation-focused and use Signals/RxJS through typed service boundaries.
-- [ ] Implement Room schema version 1: `workouts`, `workout_locations`, `workout_segments` and `app_settings`, including enums/constraints, foreign keys, cascade deletion, requested indexes, schema export and a non-destructive migration test.
-- [ ] Add the typed Capacitor data bridge to Room. Verify create/query/update/delete and transaction behavior on Android; components must not access SQL directly.
-- [ ] Add a dashboard shell that queries Room and displays a genuine empty state. Do not seed fake workout records or mock GPS coordinates.
-- [ ] Add settings storage for units/theme/default activity and map-provider selection. Do not implement tile requests or map downloads in Phase 1.
-- [ ] Add permission-guidance/navigation placeholders without requesting location at startup. The actual runtime GPS permission flow belongs to Phase 2.
+- [x] Scaffold the standalone Angular 21.2.11 + Ionic 9.1.0 project with SCSS and Capacitor 9.2.0; install pinned dependencies and retain `package-lock.json`.
+- [x] Add/sync the Android Java shell from the Capacitor 9.2.0 template. Template AGP/Gradle/SDK/JDK values are preserved; the Android debug build is not verified.
+- [x] Create the Angular shell, lazy route skeleton, responsive shared theme, typed activity/settings models and the Phase 1 feature folders. Remaining route placeholders share a component until their native-backed features are approved. Components remain presentation-focused; Angular has no SQL or JavaScript-owned workout database.
+- [ ] Implement Room schema version 1: `workouts`, `workout_locations`, `workout_segments` and `app_settings`, with documented enums/constraints, foreign keys and cascades, indexes, schema export, non-destructive migration and transaction behavior. Blocked by unresolved native compatibility.
+- [ ] Implement and verify the native typed Capacitor-to-Room bridge, including real create/query/update/delete, transaction rollback and cascade tests. The current TypeScript plugin contract is only a UI integration seam; it is not a Room implementation.
+- [ ] Complete the database-backed dashboard. The current UI distinguishes plugin-unavailable and query-error states from an actual database response containing zero workouts; it will show “no workouts yet” only after a successful empty response. No Room plugin exists yet, so the current preview is not database-backed.
+- [ ] Add Room-backed settings for units/theme/audio feedback/default activity/map-provider preference/optional body mass. Current settings and map preference routes are placeholders; nothing is persisted in browser storage.
+- [x] Add permission-guidance/navigation placeholders without requesting location at startup. Runtime GPS permission flow remains out of scope.
 
 ### C. Phase 1 verification and exit criteria
 
-- [ ] Run `npm ci`, `npm run build` (or the exact Angular CLI production-build script added to `package.json`) and static/type checks using the pinned toolchain.
-- [ ] Run `npx cap sync android`, then `cd android && ./gradlew assembleDebug` (Windows: `gradlew.bat assembleDebug`) with the verified JDK/SDK/Gradle versions.
-- [ ] Verify Room schema export, fresh-install creation, migration behavior, transaction rollback and workout-to-location/segment cascade deletion.
-- [ ] Verify the app opens to a database-backed empty state offline; no fake records or GPS provider are present.
-- [ ] Verify no MapTiler key is tracked or emitted in logs; record the OSM mobile-policy/User-Agent decision without enabling unverified tile traffic.
-- [ ] Report build/test results and any environment limitations. Stop after Phase 1 and request separate approval before Phase 2.
+- [x] Run `npm ci`, `npm run build`, `npm test` and `tsc --noEmit -p tsconfig.app.json` using the pinned Node/npm runtime. Production build, strict type check and the three web tests passed.
+- [x] Run `npx cap sync android`; the Capacitor Android platform was generated and sync completed.
+- [ ] Run the Android debug build with JDK 21 and SDK 37. It was not run on this Linux host. Windows command: from the repository root, set `ANDROID_HOME` and `ANDROID_SDK_ROOT` to the installed local SDK location, verify `java -version` reports JDK 21, then run `Set-Location .\android; .\gradlew.bat --version; .\gradlew.bat assembleDebug`.
+- [ ] Verify Room schema export, fresh-install creation, migration, transaction rollback and workout-to-location/segment cascade deletion on Android. Not performed because no Room implementation/toolchain tuple is approved.
+- [ ] Verify an offline, database-backed genuine empty state on Android. Not performed; the current preview correctly reports native storage as unavailable.
+- [x] Scan source, generated web assets and tracked/unignored files for credential patterns; none were found and `MAPTILER_API_KEY` is empty. No application logs are persisted, and source inspection found no tile-request/download or geolocation implementation. OSM policy/User-Agent compliance remains unverified.
+- [x] Report all passed checks and limitations. Stop after Phase 1; do not begin Phase 2 without separate explicit approval.
 
-**Approval gate:** wait for approval of this Phase 1 checklist before making application code changes. Phase 2 must not start until Phase 1 is implemented and verified and the user explicitly approves proceeding.
+**Current result:** Angular/Ionic/Capacitor web foundation, responsive navigation and honest dashboard/feature placeholders are implemented. The Java Capacitor shell was generated and synced. The native Kotlin/Room/KSP/Location compatibility gate is unresolved, so Room schema v1, native database bridge, database-backed dashboard, settings persistence and Room operation tests remain unimplemented. No GPS, timers, calculations, fake workouts, maps, tile requests, login/backend, or Phase 2 behavior was added.
+ake workouts, maps, tile requests, login/backend, or Phase 2 behavior was added.
