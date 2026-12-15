@@ -12,30 +12,21 @@ const pages = {
     actionLabel: 'Go to your overview',
     actionRoute: '/home'
   },
-  workout: {
-    eyebrow: 'WORKOUT TRACKING',
-    title: 'Your next session is not far away.',
-    description: 'The workout screen will be built around reliable native tracking and workouts saved on this device.',
-    icon: 'route',
-    note: 'Tracking is not enabled in Phase 1. This screen starts no timer, requests no location and creates no workout.',
-    actionLabel: 'Choose another activity',
-    actionRoute: '/activities'
-  },
   history: {
     eyebrow: 'YOUR JOURNEY',
     title: 'A place for every real workout.',
-    description: 'The dashboard reads recent Room rows. A full history view remains outside this Phase 1 database and settings slice.',
+    description: 'The dashboard reads recent Room rows. A full history and workout-detail view remain outside this Phase 2 increment.',
     icon: 'history',
-    note: 'No sample workouts or statistics are shown. Recording workouts is not implemented in Phase 1.',
+    note: 'Completed sessions can be saved on this device, but this placeholder does not display a history list or analytics.',
     actionLabel: 'Back to overview',
     actionRoute: '/home'
   },
   detail: {
     eyebrow: 'WORKOUT DETAILS',
     title: 'Workout details are not available yet.',
-    description: 'A workout detail view will read the selected record and its route directly from the local database.',
+    description: 'A workout detail view is not part of this increment. Saved workout records remain on this device in Room.',
     icon: 'route',
-    note: 'This preview does not contain saved workouts or generated route points.',
+    note: 'No sample record or route is generated; a workout is saved only when you explicitly finish it.',
     actionLabel: 'Back to overview',
     actionRoute: '/home'
   },
@@ -44,7 +35,7 @@ const pages = {
     title: 'Real progress, never made-up numbers.',
     description: 'Summaries and trends will be calculated from workouts you actually record on this device.',
     icon: 'chart',
-    note: 'There are no workout statistics in this preview because there are no recorded workouts to summarize.',
+    note: 'Analytics are outside this increment. No sample workout or fabricated statistic is shown here.',
     actionLabel: 'Explore activities',
     actionRoute: '/activities'
   },
@@ -60,9 +51,9 @@ const pages = {
   permissions: {
     eyebrow: 'PRIVACY & PERMISSIONS',
     title: 'Permission should come with a reason.',
-    description: 'Location guidance will appear at the moment it is relevant, with a clear explanation before any Android permission request.',
+    description: 'Location is requested only when you start or resume a workout, with Android reporting the precise, approximate or denied state.',
     icon: 'shield',
-    note: 'This Phase 1 build does not request location at startup—or anywhere else.',
+    note: 'Background-location permission is not requested. Workout tracking uses the native Android service after an explicit action.',
     actionLabel: 'Back to overview',
     actionRoute: '/home'
   }
@@ -86,8 +77,7 @@ export const routes: Routes = [
   },
   {
     path: 'workout',
-    loadComponent: () => import('./features/placeholder/placeholder.page').then((module) => module.PlaceholderPage),
-    data: { page: pages.workout }
+    loadComponent: () => import('./features/workout/workout.page').then((module) => module.WorkoutPage)
   },
   {
     path: 'history',

@@ -1,10 +1,12 @@
 # Offline-First Running & Cycling Tracker — Architecture
 
-**Status:** The Phase 1 web foundation, Room schema v1 source, Kotlin Capacitor database plugin, dashboard query path and Room-backed preferences UI are implemented. Current Arena web checks pass 16 tests. The archived Windows XML/HTML records 11/11 tests from the earlier connected suite; five additional connected tests and six JVM unit tests are authored but unrun. Arena cannot start Gradle because Java/JDK and Android SDK are absent. The Room v1 schema JSON is now present from main commit `74ec845`, matching the updated archive; Windows build/unit task artifacts were not included. See the [Phase 1 audit](PHASE1-REQUIREMENT-MAP.md) for test provenance and remaining gates.
+**Current status (2026-12-13):** The Phase 1 Room/database foundation is implemented. The approved Phase 2 workout increment is also implemented: `/workout` now uses a typed Angular tracking facade, native active-session Room query and native invalidation event. Angular checks pass; Android Gradle/device verification remains outstanding. See [Phase 2 workout tracking](PHASE2-WORKOUT-TRACKING.md) for the added contract, snapshot semantics, scope and exact verification limits.
+
+**Phase 1 verification record:** The historical Phase 1 audit recorded 16 web tests, an archived Windows 11/11 connected-test suite, and additional Android tests authored but not run in Arena. The Room v1 schema JSON is present from main commit `74ec845`. See the [Phase 1 audit](PHASE1-REQUIREMENT-MAP.md) for its test provenance and remaining gates.
 
 **Target:** Android
 
-**Scope of this document:** Architecture, implementation plan and status record for Phase 1. The Room schema/repositories/bridge and database-backed dashboard/settings are now present. GPS collection, foreground services, timers, calculations, maps/tile requests, login/backend and Phase 2 remain explicitly out of scope.
+**Scope of this document:** Sections below preserve the original Phase 1 architecture and implementation record. Plans that say GPS tracking, foreground services, timers or Phase 2 are out of scope describe the Phase 1 baseline, not the current Phase 2 increment. The current implemented workout behavior is documented in [PHASE2-WORKOUT-TRACKING.md](PHASE2-WORKOUT-TRACKING.md).
 
 ## 1. Confirmed product constraints
 

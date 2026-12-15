@@ -11,6 +11,7 @@ import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.os.ResultReceiver
+import android.os.SystemClock
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleOwner
@@ -21,10 +22,18 @@ import com.getcapacitor.PluginMethod
 import com.getcapacitor.annotation.CapacitorPlugin
 import com.getcapacitor.annotation.Permission
 import com.getcapacitor.annotation.PermissionCallback
+import com.rcfitness.app.data.FitnessDatabase
 import com.rcfitness.app.data.model.ActivityType
+import com.rcfitness.app.data.repository.WorkoutRepository
 import com.rcfitness.app.workout.LocationAccessLevel
 import com.rcfitness.app.workout.WorkoutForegroundService
 import com.rcfitness.app.workout.WorkoutPermissionSnapshot
+import com.rcfitness.app.workout.WorkoutTrackingEvents
+import com.rcfitness.app.workout.WorkoutTrackingSnapshot
+import com.rcfitness.app.workout.WorkoutTrackingSnapshotFactory
+import java.util.concurrent.Callable
+import java.util.concurrent.Executors
+import org.json.JSONObject
 
 private const val LOCATION_PERMISSION_ALIAS = "location"
 private const val NOTIFICATION_PERMISSION_ALIAS = "notifications"
@@ -44,9 +53,49 @@ private const val NOTIFICATION_PERMISSION_ALIAS = "notifications"
     ]
 )
 class WorkoutTrackingPlugin : Plugin() {
+    internal var databaseProvider: (Context) -> FitnessDatabase = { context ->
+        FitnessDatabase.getInstance(context)
+    }
+
+    private val databaseExecutor = Executors.newSingleThreadExecutor { task ->
+        Thread(task, "WorkoutTrackingStateBridge").apply { isDaemon = true }
+    }
+    private val mainHandler = Handler(Looper.getMainLooper())
+
+    @Volatile
+    private var pluginAlive = false
+
+    private val stateEventListener: () -> Unit = {
+        mainHandler.post {
+            if (pluginAlive && hasListeners(EVENT_WORKOUT_STATE_CHANGED)) {
+                // Deliberately send only an invalidation hint. Angular re-queries persisted Room state.
+                notifyListeners(EVENT_WORKOUT_STATE_CHANGED, JSObject().put("changed", true))
+            }
+        }
+    }
+
+    override fun load() {
+        super.load()
+        pluginAlive = true
+        WorkoutTrackingEvents.addListener(stateEventListener)
+    }
+
+    override fun handleOnDestroy() {
+        pluginAlive = false
+        WorkoutTrackingEvents.removeListener(stateEventListener)
+        databaseExecutor.shutdownNow()
+        super.handleOnDestroy()
+    }
+
     @PluginMethod
     fun getPermissionStatus(call: PluginCall) {
         call.resolve(permissionStatusJson())
+    }
+
+    /** Reads a Room-backed active-session snapshot for initial page entry and WebView recreation. */
+    @PluginMethod
+    fun getActiveWorkoutState(call: PluginCall) {
+        execute(call) { activeWorkoutStateJson() }
     }
 
     /** Must be invoked directly from a visible app action; this plugin never starts tracking in JS. */
@@ -231,6 +280,51 @@ class WorkoutTrackingPlugin : Plugin() {
         }
     }
 
+    private fun activeWorkoutStateJson(): JSObject {
+        val database = databaseProvider(getContext())
+        return database.runInTransaction(Callable {
+            val workout = WorkoutRepository(database).getActiveWorkout()
+                ?: return@Callable JSObject().put("workout", JSONObject.NULL)
+            val snapshot = WorkoutTrackingSnapshotFactory.create(
+                workout = workout,
+                segments = database.workoutSegmentDao().getForWorkout(workout.id),
+                latestLocation = database.workoutLocationDao().getLatestForWorkout(workout.id),
+                latestEligibleLocation = database.workoutLocationDao().getLatestEligibleForWorkout(workout.id),
+                permission = permissionSnapshot(),
+                nowElapsedRealtimeMs = SystemClock.elapsedRealtime(),
+                nowWallClockMs = System.currentTimeMillis()
+            )
+            JSObject().put("workout", snapshot.toJson())
+        })
+    }
+
+    private fun WorkoutTrackingSnapshot.toJson(): JSObject = JSObject()
+        .put("id", id)
+        .put("activityType", activityType)
+        .put("status", status)
+        .put("startTime", startTime)
+        .put("elapsedDurationMs", elapsedDurationMs)
+        .put("distanceMeters", distanceMeters)
+        .put("currentSpeedMetersPerSecond", currentSpeedMetersPerSecond ?: JSONObject.NULL)
+        .put("averageSpeedMetersPerSecond", averageSpeedMetersPerSecond ?: JSONObject.NULL)
+        .put("averagePaceSecondsPerKm", averagePaceSecondsPerKm ?: JSONObject.NULL)
+        .put("accuracyMeters", accuracyMeters ?: JSONObject.NULL)
+        .put("lastLocationAt", lastLocationAt ?: JSONObject.NULL)
+        .put("gpsStatus", gpsStatus.wireValue)
+
+    private fun execute(call: PluginCall, action: () -> JSObject) {
+        databaseExecutor.execute {
+            try {
+                call.resolve(action())
+            } catch (error: IllegalArgumentException) {
+                call.reject(error.message ?: "Invalid tracking state request.", "INVALID_STATE")
+            } catch (_: Exception) {
+                // Keep SQL, paths and internal workout state out of the Capacitor error response.
+                call.reject("The native workout state could not be read.", "TRACKING_STATE_ERROR")
+            }
+        }
+    }
+
     private fun permissionStatusJson(): JSObject {
         val snapshot = permissionSnapshot()
         val access = when (snapshot.locationAccess) {
@@ -296,6 +390,7 @@ class WorkoutTrackingPlugin : Plugin() {
     }
 
     companion object {
+        const val EVENT_WORKOUT_STATE_CHANGED = "workoutStateChanged"
         private const val METHOD_START = "startWorkout"
         private const val METHOD_RESUME = "resumeWorkout"
 

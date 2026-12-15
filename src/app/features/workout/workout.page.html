@@ -1,0 +1,219 @@
+<ion-content class="route-content">
+  <section class="workout-page page-shell" aria-labelledby="workout-title">
+    <header class="workout-heading">
+      <div>
+        <p class="eyebrow">NATIVE WORKOUT TRACKING</p>
+        <h1 id="workout-title">Make this time <span>yours.</span></h1>
+        <p class="workout-intro">Your session is tracked by Android and saved locally. Start only when you're ready to move.</p>
+      </div>
+      <a class="text-link workout-back-link" routerLink="/activities"><app-icon name="chevron" /> Change activity</a>
+    </header>
+
+    @if (notice(); as currentNotice) {
+      <div class="workout-notice" [class.notice-success]="currentNotice.tone === 'success'"
+        [class.notice-warning]="currentNotice.tone === 'warning'" [class.notice-error]="currentNotice.tone === 'error'"
+        [attr.role]="currentNotice.tone === 'error' ? 'alert' : 'status'" aria-live="polite">
+        <span class="notice-mark" aria-hidden="true">{{ currentNotice.tone === 'success' ? '✓' : '!' }}</span>
+        <p>{{ currentNotice.text }}</p>
+        <button class="notice-dismiss" type="button" aria-label="Dismiss message" (click)="notice.set(null)">×</button>
+      </div>
+    }
+
+    @switch (pageStatus()) {
+      @case ('loading') {
+        <div class="workout-state-card" role="status" aria-live="polite">
+          <span class="loading-indicator"></span>
+          <div><h2>Checking your saved session</h2><p>Reading native permissions and Room workout state…</p></div>
+        </div>
+      }
+      @case ('unavailable') {
+        <div class="workout-state-card state-card-warning" role="status" aria-live="polite">
+          <span class="state-card-icon"><app-icon name="database" /></span>
+          <div>
+            <p class="eyebrow">ANDROID TRACKING REQUIRED</p>
+            <h2>No native tracker is connected here.</h2>
+            <p>This screen never substitutes browser GPS or sample metrics. Open the Android app to start or restore a Room-backed workout.</p>
+          </div>
+          <button class="button button-soft" type="button" (click)="refreshNativeState()">Check again</button>
+        </div>
+      }
+      @case ('error') {
+        <div class="workout-state-card state-card-error" role="alert">
+          <span class="state-card-icon"><app-icon name="database" /></span>
+          <div>
+            <p class="eyebrow">NATIVE STATE UNAVAILABLE</p>
+            <h2>The saved workout could not be read.</h2>
+            <p>No timer or metrics have been invented. Retry the Room query before sending a workout command.</p>
+          </div>
+          <button class="button button-soft" type="button" (click)="refreshNativeState()">Retry</button>
+        </div>
+      }
+      @case ('ready') {
+        @let activeSession = session();
+        @let selected = selectedActivity();
+        <div class="workout-layout">
+          <main class="workout-main-column">
+            <section class="session-card" aria-label="Workout metrics">
+              <div class="session-card-topline">
+                <span class="session-kicker"><app-icon [name]="activityIcon(activeSession ? activeSession.activityType : selected)" />
+                  {{ activeSession ? activityLabel(activeSession.activityType) : activityLabel(selected) }}
+                </span>
+                <span class="session-state-pill" [class.pill-paused]="activeSession?.status === 'paused'">
+                  <span class="pill-dot"></span>
+                  {{ activeSession ? (activeSession.status === 'paused' ? 'PAUSED' : 'IN PROGRESS') : 'READY' }}
+                </span>
+              </div>
+
+              @if (!activeSession) {
+                <div class="activity-choice-wrap">
+                  <p class="eyebrow">CHOOSE YOUR MOVEMENT</p>
+                  <div class="activity-choice" role="group" aria-label="Selected workout activity">
+                    @for (activity of activityTypes; track activity) {
+                      <button class="activity-choice-button" type="button" [class.is-selected]="selected === activity"
+                        [attr.aria-pressed]="selected === activity" [disabled]="commandInFlight()"
+                        (click)="selectActivity(activity)">
+                        <app-icon [name]="activityIcon(activity)" />
+                        <span>{{ activityLabel(activity) }}</span>
+                      </button>
+                    }
+                  </div>
+                </div>
+              } @else {
+                <div class="active-session-summary">
+                  <p class="eyebrow">SAVED NATIVE SESSION</p>
+                  <p>Activity and elapsed time have been restored from the on-device workout state.</p>
+                </div>
+              }
+
+              <div class="elapsed-block" aria-live="off">
+                <span class="metric-label">ELAPSED TIME</span>
+                <strong class="elapsed-clock">{{ activeSession ? elapsedTimeLabel() : '—' }}</strong>
+                <span class="elapsed-caption">{{ activeSession?.status === 'paused' ? 'Paused · time held at the saved segment total' : activeSession ? 'Monotonic native segment time · paused time excluded' : 'Appears when a native workout starts' }}</span>
+              </div>
+
+              <div class="metric-grid">
+                <article class="metric-tile">
+                  <span class="metric-label">DISTANCE</span>
+                  <strong>{{ distanceLabel() }}</strong>
+                  <small>Native accepted GPS distance</small>
+                </article>
+                <article class="metric-tile">
+                  <span class="metric-label">CURRENT SPEED</span>
+                  <strong>{{ currentSpeedLabel() }}</strong>
+                  <small>Latest eligible native fix</small>
+                </article>
+                <article class="metric-tile">
+                  <span class="metric-label">AVERAGE SPEED</span>
+                  <strong>{{ averageSpeedLabel() }}</strong>
+                  <small>From Room distance and active time</small>
+                </article>
+                <article class="metric-tile">
+                  <span class="metric-label">AVERAGE PACE</span>
+                  <strong>{{ averagePaceLabel() }}</strong>
+                  <small>From Room distance and active time</small>
+                </article>
+              </div>
+            </section>
+
+            <section class="controls-card" aria-label="Workout controls">
+              <div class="controls-copy">
+                <p class="eyebrow">SESSION CONTROL</p>
+                <h2>{{ activeSession ? (activeSession.status === 'paused' ? 'Ready when you are.' : 'Stay in your rhythm.') : 'Start when it feels right.' }}</h2>
+                <p>{{ activeSession ? 'Commands are sent to the native service; the saved Room session is re-read after each action.' : 'Location permission is only requested by Android after you press Start.' }}</p>
+              </div>
+
+              @if (!activeSession) {
+                <button class="button button-primary control-primary" type="button" [disabled]="!canStart()"
+                  (click)="startWorkout()">
+                  {{ commandInFlight() ? 'Starting…' : permissionStatus()?.locationAccess === 'denied' ? 'Allow location & start' : 'Start workout' }}
+                  <app-icon name="arrow" />
+                </button>
+              } @else {
+                <div class="control-actions">
+                  @if (activeSession.status === 'in_progress') {
+                    <button class="button button-primary control-primary" type="button" [disabled]="commandInFlight()"
+                      (click)="pauseWorkout()">
+                      {{ commandInFlight() ? 'Working…' : 'Pause workout' }}
+                    </button>
+                  } @else {
+                    <button class="button button-primary control-primary" type="button" [disabled]="!canResume()"
+                      (click)="resumeWorkout()">
+                      {{ commandInFlight() ? 'Resuming…' : permissionStatus()?.locationAccess === 'denied' ? 'Allow location & resume' : 'Resume workout' }}
+                      <app-icon name="arrow" />
+                    </button>
+                  }
+                  <button class="button button-soft" type="button" [disabled]="commandInFlight()" (click)="finishWorkout()">
+                    {{ commandInFlight() ? 'Working…' : 'Finish & save' }}
+                  </button>
+                  <button class="button button-danger" type="button" [disabled]="commandInFlight()" (click)="confirmDiscard()">
+                    Discard
+                  </button>
+                </div>
+              }
+
+              @if (discardConfirmation()) {
+                <div class="discard-confirmation" role="alertdialog" aria-labelledby="discard-title" aria-describedby="discard-description">
+                  <div>
+                    <h3 id="discard-title">Discard this workout?</h3>
+                    <p id="discard-description">The native command removes this saved session and its GPS points. This cannot be undone.</p>
+                  </div>
+                  <div class="discard-actions">
+                    <button class="button button-soft" type="button" [disabled]="commandInFlight()" (click)="cancelDiscard()">Keep workout</button>
+                    <button class="button button-danger" type="button" [disabled]="commandInFlight()" (click)="discardWorkout()">
+                      {{ commandInFlight() ? 'Discarding…' : 'Confirm discard' }}
+                    </button>
+                  </div>
+                </div>
+              }
+            </section>
+          </main>
+
+          <aside class="workout-side-column" aria-label="GPS and permission status">
+            <section class="gps-card" aria-labelledby="gps-heading">
+              <div class="gps-card-heading">
+                <div>
+                  <p class="eyebrow">LOCATION STATUS</p>
+                  <h2 id="gps-heading">Native GPS</h2>
+                </div>
+                <button class="icon-button" type="button" aria-label="Refresh native permissions and saved workout state"
+                  [disabled]="commandInFlight()" (click)="refreshNativeState()">
+                  <app-icon name="refresh" />
+                </button>
+              </div>
+              <div class="gps-status-row" role="status" aria-live="polite">
+                <span class="gps-status-indicator" [class.gps-status-alert]="gpsStatusTone() === 'alert'"
+                  [class.gps-status-waiting]="gpsStatusTone() === 'waiting'"></span>
+                <div><strong>{{ gpsStatusLabel() }}</strong><p>{{ gpsStatusDescription() }}</p></div>
+              </div>
+              <div class="gps-data-list">
+                <div><span>Reported accuracy</span><strong>{{ accuracyLabel() }}</strong></div>
+                <div><span>Location access</span><strong>{{ permissionLabel() }}</strong></div>
+                <div><span>Location services</span><strong>{{ permissionStatus()?.locationServicesEnabled ? 'On' : 'Off' }}</strong></div>
+                <div><span>Tracking notification</span><strong>{{ notificationPermissionLabel() }}</strong></div>
+              </div>
+              @if (permissionStatus()?.notificationPermission === 'denied') {
+                <p class="permission-callout">Android notification permission is off. Starting or resuming may ask for it; if no prompt appears, enable notifications in app settings.</p>
+              }
+              @if (trackingEventsUnavailable()) {
+                <p class="event-callout" role="status">Live native updates could not be subscribed to. Refresh to re-read persisted Room state.</p>
+              }
+              @if (appResumeListenerUnavailable()) {
+                <p class="event-callout" role="status">Native app-state notifications are unavailable; window focus and visibility changes will trigger Room refreshes instead.</p>
+              }
+            </section>
+
+            <section class="privacy-card">
+              <span class="privacy-icon"><app-icon name="shield" /></span>
+              <div>
+                <p class="eyebrow">LOCAL BY DESIGN</p>
+                <h2>No map. No browser GPS.</h2>
+                <p>Android owns location collection. Metrics are read from the native session and Room; missed UI events are recovered with a fresh native query.</p>
+              </div>
+            </section>
+            <a class="text-link side-link" routerLink="/home"><app-icon name="chevron" /> Back to overview</a>
+          </aside>
+        </div>
+      }
+    }
+  </section>
+</ion-content>

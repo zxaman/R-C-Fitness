@@ -1,16 +1,16 @@
 # R-C-Fitness
 
-An offline-first Android fitness tracker for running, walking and cycling. The intended source of truth for workouts and preferences is a local Android Room database; Angular talks to it only through a typed Capacitor bridge. Maps, GPS tracking and any network tile requests are outside the current Phase 1 implementation.
+An offline-first Android fitness tracker for running, walking and cycling. The Room-backed dashboard and preferences foundation is joined by the approved Phase 2 workout screen: Angular controls the native Kotlin tracking service, reads the active session and metrics from Room, and never uses JavaScript GPS. No backend or login is required.
 
-See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for architecture, schema requirements, the native compatibility gate, privacy constraints, roadmap and test plan. [docs/PHASE1-REQUIREMENT-MAP.md](docs/PHASE1-REQUIREMENT-MAP.md) maps every remaining Phase 1 requirement to its current or intended code location and records its status.
+See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for the original architecture and compatibility record, [docs/PHASE1-REQUIREMENT-MAP.md](docs/PHASE1-REQUIREMENT-MAP.md) for the Phase 1 audit, and [docs/PHASE2-WORKOUT-TRACKING.md](docs/PHASE2-WORKOUT-TRACKING.md) for the current workout UI, native contract additions, state semantics and verification limitations.
 
-## Phase 1 status
+## Current implementation status
 
-Phase 1 now includes the Angular/Ionic/Capacitor foundation, responsive dashboard, a Room schema v1 implementation, Kotlin Capacitor database plugin, Room repositories, and a native-backed settings page. The dashboard distinguishes native-unavailable, query-error, genuinely-empty and populated states; the application never seeds sample workouts or statistics. Settings and workout reads use Room through the typed plugin, with no browser-storage fallback.
+The app includes the Angular/Ionic/Capacitor foundation, responsive dashboard, Room schema v1, Room repositories and database plugin, native-backed preferences, and native workout tracking for running, walking and cycling. `/workout` supports Start, Pause, Resume, Finish and confirmed Discard; it restores persisted Room state and distinguishes permission, location-service, GPS search/quality/loss and bridge errors. The dashboard and UI do not seed sample workouts or metrics, and browser storage is not used as a fallback.
 
 The dependency path selected from official docs/POM evidence is AGP 9 built-in Kotlin (KGP `2.2.10` default), KSP `2.3.15`, and Room `2.8.5`, preserving Capacitor `9.2.0`, AGP `9.4.1`, Gradle `9.8.2`, JDK target `21` and SDK `37`. Arena has no JDK or Android SDK. The archived Windows instrumentation report records 11/11 tests passing for the earlier suite; five additional connected tests and six JVM unit tests have since been added but need Windows Gradle execution. Windows `:app:assembleDebug` and `:app:testDebugUnitTest` are user-reported successes without corresponding build/unit reports in the archive. The Room v1 schema JSON is now present at `android/app/schemas/com.rcfitness.app.data.FitnessDatabase/1.json` from main commit `74ec845`; it has identity hash `83e5b50516c5100a94c591aa73e42f35` and is byte-identical to the updated Windows archive's `1.json`. Arena did not regenerate it, so Android/KSP execution is not locally verified. The report and archive commit timestamps align with the observed container clock; session-level date metadata differs by two days, and clock/source-revision limitations are documented in the [Phase 1 audit](docs/PHASE1-REQUIREMENT-MAP.md). The browser preview correctly reports that native Room is unavailable.
 
-No GPS collection, location permission prompt, timer, distance/speed/pace/calorie calculation, foreground/background service, map/tile request, fake workout, login, backend or Phase 2 feature has been added. Do not begin Phase 2 without separate explicit approval.
+Phase 2 adds native GPS collection, Room-backed session timing/metrics, and the location foreground service through the existing Android permission flow. Location is not requested until Start/Resume is pressed. History, analytics, maps, backend/login, background-location permission and process-death/reboot recovery remain outside this increment; see the Phase 2 note for exact boundaries.
 
 ## Approved stack
 
@@ -48,7 +48,7 @@ npm ci
 npm run start
 ```
 
-`npm run start` serves the Angular development preview on `0.0.0.0` and allows the Arena preview host; it is for development only, not a production server. The browser preview has no native Room plugin, so it displays the storage-unavailable state rather than fabricating an empty database.
+`npm run start` serves the Angular development preview on `0.0.0.0` and allows the Arena preview host; it is for development only, not a production server. The browser preview has no native Room/tracking plugins, so storage and workout screens show native-unavailable states rather than fabricating empty data or GPS metrics.
 
 Useful commands:
 
@@ -108,7 +108,8 @@ src/app/core/services/                                Room-backed bridge facade 
 src/app/features/dashboard/                           Recent Room query and empty/error states
 src/app/features/settings/                            Native-backed preference form
 src/app/features/activity-selection/                  Running, walking and cycling selection
-src/app/features/placeholder/                          Workout/history/map/permission placeholders
+src/app/features/workout/                             Native-backed workout screen, facade and tests
+src/app/features/placeholder/                          History/detail/map/permission placeholders
 src/app/shared/components/app-icon/                    Inline SVG icon component
 src/app/theme/                                          Shared SCSS theme
 src/environments/                                       Non-secret environment flags
@@ -116,9 +117,19 @@ public/                                                 Static web assets
 docs/                                                   Architecture, compatibility, checklist and verification
 ```
 
-## Verification record
+## Current Phase 2 verification
 
-Verified with the pinned Node.js `24.15.0` / npm `12.0.2` runtime on Linux (host defaults: Node `22.22.3` / npm `10.9.8`):
+Verified in Arena on the active Phase 2 branch with host Node.js `22.22.3` / npm `10.9.8` using `npm ci --engine-strict=false` (the project pins Node `24.15.0` / npm `12.0.2`):
+
+- `npm test` — passed, 34 tests across 8 specs, including 6 tracking-facade and 9 workout-page tests.
+- `npm run build` — passed; the workout screen is emitted as a lazy Angular chunk.
+- `./node_modules/.bin/tsc --noEmit -p tsconfig.app.json` — passed.
+- `git diff --check` — passed.
+- Android Gradle/JVM/instrumentation verification — not run because this environment has no JDK/Android SDK; Windows JDK 21/SDK and physical-device checks remain required. Details and the exact device checks are listed in [docs/PHASE2-WORKOUT-TRACKING.md](docs/PHASE2-WORKOUT-TRACKING.md).
+
+## Phase 1 verification record (historical)
+
+The following record applies to the Phase 1 base before this workout increment. It was verified with the pinned Node.js `24.15.0` / npm `12.0.2` runtime on Linux (host defaults at that time: Node `22.22.3` / npm `10.9.8`):
 
 - `npm ci` — passed from `package-lock.json`.
 - `npm run build` — passed; Angular output is `dist/r-c-fitness`, 536.77 kB raw initial bundle / 145.54 kB estimated transfer.
