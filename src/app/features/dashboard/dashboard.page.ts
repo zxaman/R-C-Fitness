@@ -1,6 +1,7 @@
 import { DatePipe } from '@angular/common';
 import { Component, OnInit, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
+import { IonContent } from '@ionic/angular';
 
 import type { ActivityType } from '../../core/models/activity-type';
 import type { WorkoutSummary } from '../../core/models/workout-summary';
@@ -13,7 +14,7 @@ type DashboardState = { readonly status: 'loading' } | RecentWorkoutsResult;
 @Component({
   selector: 'app-dashboard-page',
   standalone: true,
-  imports: [DatePipe, RouterLink, AppIconComponent],
+  imports: [DatePipe, IonContent, RouterLink, AppIconComponent],
   templateUrl: './dashboard.page.html',
   styleUrl: './dashboard.page.scss'
 })

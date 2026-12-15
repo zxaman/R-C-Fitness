@@ -40,6 +40,11 @@ describe('SettingsPage', () => {
     return fixture;
   }
 
+  it('uses an Ionic content surface as the route scroll container', async () => {
+    const fixture = await create({ status: 'unavailable' });
+    expect(fixture.nativeElement.querySelector('ion-content.route-content')).not.toBeNull();
+  });
+
   it('does not pretend browser preview preferences were loaded or saved', async () => {
     const fixture = await create({ status: 'unavailable' });
     expect(fixture.nativeElement.textContent).toContain('will not create a second copy in browser storage');

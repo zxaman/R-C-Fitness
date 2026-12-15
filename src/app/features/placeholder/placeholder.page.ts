@@ -1,5 +1,6 @@
 import { Component, inject } from '@angular/core';
 import { ActivatedRoute, RouterLink } from '@angular/router';
+import { IonContent } from '@ionic/angular';
 
 import type { PhasePage } from '../../core/models/phase-page';
 import { AppIconComponent } from '../../shared/components/app-icon/app-icon.component';
@@ -7,7 +8,7 @@ import { AppIconComponent } from '../../shared/components/app-icon/app-icon.comp
 @Component({
   selector: 'app-placeholder-page',
   standalone: true,
-  imports: [RouterLink, AppIconComponent],
+  imports: [IonContent, RouterLink, AppIconComponent],
   templateUrl: './placeholder.page.html',
   styleUrl: './placeholder.page.scss'
 })

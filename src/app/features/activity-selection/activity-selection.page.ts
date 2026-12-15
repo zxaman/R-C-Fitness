@@ -1,5 +1,6 @@
 import { Component, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
+import { IonContent } from '@ionic/angular';
 
 import { ACTIVITY_OPTIONS, type ActivityType } from '../../core/models/activity-type';
 import { AppIconComponent, type AppIconName } from '../../shared/components/app-icon/app-icon.component';
@@ -7,7 +8,7 @@ import { AppIconComponent, type AppIconName } from '../../shared/components/app-
 @Component({
   selector: 'app-activity-selection-page',
   standalone: true,
-  imports: [RouterLink, AppIconComponent],
+  imports: [IonContent, RouterLink, AppIconComponent],
   templateUrl: './activity-selection.page.html',
   styleUrl: './activity-selection.page.scss'
 })

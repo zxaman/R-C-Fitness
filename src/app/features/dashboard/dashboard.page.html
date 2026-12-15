@@ -1,132 +1,134 @@
-<section class="dashboard-page page-shell">
-  <header class="dashboard-heading">
-    <div>
-      <p class="eyebrow">YOUR HOME BASE</p>
-      <h1>Built for your next <span>outside.</span></h1>
-      <p class="dashboard-intro">Good routines aren't rushed. Pick your pace, head out when you're ready, and let the miles become yours.</p>
-    </div>
-    <div class="local-chip"><span class="local-chip-dot"></span>DESIGNED TO STAY LOCAL</div>
-  </header>
-
-  <section class="hero-panel" aria-labelledby="hero-title">
-    <div class="hero-copy">
-      <div class="hero-kicker"><app-icon name="spark" /> MOVE WITH INTENTION</div>
-      <h2 id="hero-title">One good move<br />can change <em>the day.</em></h2>
-      <p>Running, walking or cycling—make a little room for the version of you that feels better after.</p>
-      <a class="button button-primary" routerLink="/activities">Choose an activity <app-icon name="arrow" /></a>
-    </div>
-    <div class="hero-visual" aria-hidden="true">
-      <span class="visual-orbit visual-orbit-a"></span>
-      <span class="visual-orbit visual-orbit-b"></span>
-      <span class="visual-orbit visual-orbit-c"></span>
-      <span class="visual-axis"></span>
-      <span class="visual-label visual-label-top">MOTION / MADE PERSONAL</span>
-      <span class="visual-label visual-label-bottom">R—C&nbsp; · &nbsp;GO AT YOUR PACE</span>
-      <span class="visual-core"><app-icon name="route" /></span>
-    </div>
-    <div class="hero-footer"><span>01</span><span>START WHERE YOU ARE</span><span class="hero-footer-line"></span><span>KEEP IT YOURS</span></div>
-  </section>
-
-  <section class="recent-section" aria-labelledby="recent-heading">
-    <div class="section-heading">
+<ion-content class="route-content">
+  <section class="dashboard-page page-shell">
+    <header class="dashboard-heading">
       <div>
-        <p class="eyebrow">THE REAL MILEAGE</p>
-        <h2 id="recent-heading">Recent workouts</h2>
+        <p class="eyebrow">YOUR HOME BASE</p>
+        <h1>Built for your next <span>outside.</span></h1>
+        <p class="dashboard-intro">Good routines aren't rushed. Pick your pace, head out when you're ready, and let the miles become yours.</p>
       </div>
-      <a class="text-link" routerLink="/history">View history <app-icon name="arrow" /></a>
-    </div>
+      <div class="local-chip"><span class="local-chip-dot"></span>DESIGNED TO STAY LOCAL</div>
+    </header>
 
-    @let dashboard = state();
-    @switch (dashboard.status) {
-      @case ('loading') {
-        <div class="record-panel loading-panel" role="status" aria-live="polite">
-          <span class="loading-indicator"></span>
-          <p>Checking local workout storage…</p>
+    <section class="hero-panel" aria-labelledby="hero-title">
+      <div class="hero-copy">
+        <div class="hero-kicker"><app-icon name="spark" /> MOVE WITH INTENTION</div>
+        <h2 id="hero-title">One good move<br />can change <em>the day.</em></h2>
+        <p>Running, walking or cycling—make a little room for the version of you that feels better after.</p>
+        <a class="button button-primary" routerLink="/activities">Choose an activity <app-icon name="arrow" /></a>
+      </div>
+      <div class="hero-visual" aria-hidden="true">
+        <span class="visual-orbit visual-orbit-a"></span>
+        <span class="visual-orbit visual-orbit-b"></span>
+        <span class="visual-orbit visual-orbit-c"></span>
+        <span class="visual-axis"></span>
+        <span class="visual-label visual-label-top">MOTION / MADE PERSONAL</span>
+        <span class="visual-label visual-label-bottom">R—C&nbsp; · &nbsp;GO AT YOUR PACE</span>
+        <span class="visual-core"><app-icon name="route" /></span>
+      </div>
+      <div class="hero-footer"><span>01</span><span>START WHERE YOU ARE</span><span class="hero-footer-line"></span><span>KEEP IT YOURS</span></div>
+    </section>
+
+    <section class="recent-section" aria-labelledby="recent-heading">
+      <div class="section-heading">
+        <div>
+          <p class="eyebrow">THE REAL MILEAGE</p>
+          <h2 id="recent-heading">Recent workouts</h2>
         </div>
-      }
-      @case ('unavailable') {
-        <div class="record-panel connection-panel" role="status" aria-live="polite">
-          <span class="record-icon"><app-icon name="database" /></span>
-          <div class="record-copy">
-            <p class="record-title">Local storage isn't available in this preview.</p>
-            <p>The Room bridge is registered in the Android app, but a browser preview has no native database. An empty state appears only after Room confirms there are no saved workouts.</p>
-          </div>
-          <button class="icon-button" type="button" aria-label="Check local storage again" (click)="refreshWorkouts()">
-            <app-icon name="refresh" />
-          </button>
-        </div>
-      }
-      @case ('error') {
-        <div class="record-panel connection-panel" role="alert">
-          <span class="record-icon record-icon-warning"><app-icon name="database" /></span>
-          <div class="record-copy">
-            <p class="record-title">Workout history couldn't be read.</p>
-            <p>Your saved data has not been changed. Try again when local storage is available.</p>
-          </div>
-          <button class="icon-button" type="button" aria-label="Try reading workout history again" (click)="refreshWorkouts()">
-            <app-icon name="refresh" />
-          </button>
-        </div>
-      }
-      @case ('available') {
-        @if (dashboard.workouts.length === 0) {
-          <div class="record-panel empty-panel" role="status" aria-live="polite">
-            <span class="record-icon"><app-icon name="route" /></span>
-            <div class="record-copy">
-              <p class="record-title">A clean slate. Your story starts when you do.</p>
-              <p>No workouts have been saved on this device yet. Your first real session will show up here.</p>
-            </div>
-            <a class="text-link empty-link" routerLink="/activities">Explore activities <app-icon name="arrow" /></a>
-          </div>
-        } @else {
-          <div class="workout-list">
-            @for (workout of dashboard.workouts; track workout.id; let index = $index) {
-              <a class="workout-row" [routerLink]="['/workout-detail', workout.id]">
-                <span class="workout-index">{{ (index + 1).toString().padStart(2, '0') }}</span>
-                <span class="workout-activity-icon"><app-icon [name]="activityIcon(workout.activityType)" /></span>
-                <span class="workout-details">
-                  <strong>{{ activityLabel(workout.activityType) }}</strong>
-                  <small>{{ workout.startTime | date: 'EEE, d MMM y' }}</small>
-                </span>
-                <span class="workout-status">{{ workout.status.replace('_', ' ') }}</span>
-                <app-icon name="chevron" />
-              </a>
-            }
+        <a class="text-link" routerLink="/history">View history <app-icon name="arrow" /></a>
+      </div>
+
+      @let dashboard = state();
+      @switch (dashboard.status) {
+        @case ('loading') {
+          <div class="record-panel loading-panel" role="status" aria-live="polite">
+            <span class="loading-indicator"></span>
+            <p>Checking local workout storage…</p>
           </div>
         }
+        @case ('unavailable') {
+          <div class="record-panel connection-panel" role="status" aria-live="polite">
+            <span class="record-icon"><app-icon name="database" /></span>
+            <div class="record-copy">
+              <p class="record-title">Local storage isn't available in this preview.</p>
+              <p>The Room bridge is registered in the Android app, but a browser preview has no native database. An empty state appears only after Room confirms there are no saved workouts.</p>
+            </div>
+            <button class="icon-button" type="button" aria-label="Check local storage again" (click)="refreshWorkouts()">
+              <app-icon name="refresh" />
+            </button>
+          </div>
+        }
+        @case ('error') {
+          <div class="record-panel connection-panel" role="alert">
+            <span class="record-icon record-icon-warning"><app-icon name="database" /></span>
+            <div class="record-copy">
+              <p class="record-title">Workout history couldn't be read.</p>
+              <p>Your saved data has not been changed. Try again when local storage is available.</p>
+            </div>
+            <button class="icon-button" type="button" aria-label="Try reading workout history again" (click)="refreshWorkouts()">
+              <app-icon name="refresh" />
+            </button>
+          </div>
+        }
+        @case ('available') {
+          @if (dashboard.workouts.length === 0) {
+            <div class="record-panel empty-panel" role="status" aria-live="polite">
+              <span class="record-icon"><app-icon name="route" /></span>
+              <div class="record-copy">
+                <p class="record-title">A clean slate. Your story starts when you do.</p>
+                <p>No workouts have been saved on this device yet. Your first real session will show up here.</p>
+              </div>
+              <a class="text-link empty-link" routerLink="/activities">Explore activities <app-icon name="arrow" /></a>
+            </div>
+          } @else {
+            <div class="workout-list">
+              @for (workout of dashboard.workouts; track workout.id; let index = $index) {
+                <a class="workout-row" [routerLink]="['/workout-detail', workout.id]">
+                  <span class="workout-index">{{ (index + 1).toString().padStart(2, '0') }}</span>
+                  <span class="workout-activity-icon"><app-icon [name]="activityIcon(workout.activityType)" /></span>
+                  <span class="workout-details">
+                    <strong>{{ activityLabel(workout.activityType) }}</strong>
+                    <small>{{ workout.startTime | date: 'EEE, d MMM y' }}</small>
+                  </span>
+                  <span class="workout-status">{{ workout.status.replace('_', ' ') }}</span>
+                  <app-icon name="chevron" />
+                </a>
+              }
+            </div>
+          }
+        }
       }
-    }
-  </section>
+    </section>
 
-  <section class="activity-section" aria-labelledby="activity-heading">
-    <div class="section-heading activity-heading">
-      <div>
-        <p class="eyebrow">THREE WAYS TO MOVE</p>
-        <h2 id="activity-heading">Find your kind of outside.</h2>
+    <section class="activity-section" aria-labelledby="activity-heading">
+      <div class="section-heading activity-heading">
+        <div>
+          <p class="eyebrow">THREE WAYS TO MOVE</p>
+          <h2 id="activity-heading">Find your kind of outside.</h2>
+        </div>
+        <a class="text-link" routerLink="/activities">See all activities <app-icon name="arrow" /></a>
       </div>
-      <a class="text-link" routerLink="/activities">See all activities <app-icon name="arrow" /></a>
-    </div>
-    <div class="activity-cards">
-      <a class="activity-card activity-running" routerLink="/activities">
-        <span class="activity-card-icon"><app-icon name="run" /></span>
-        <span class="activity-card-copy"><strong>Running</strong><small>Find your rhythm</small></span>
-        <app-icon name="arrow" />
-      </a>
-      <a class="activity-card activity-walking" routerLink="/activities">
-        <span class="activity-card-icon"><app-icon name="walk" /></span>
-        <span class="activity-card-copy"><strong>Walking</strong><small>Take it one step</small></span>
-        <app-icon name="arrow" />
-      </a>
-      <a class="activity-card activity-cycling" routerLink="/activities">
-        <span class="activity-card-icon"><app-icon name="cycle" /></span>
-        <span class="activity-card-copy"><strong>Cycling</strong><small>Go a little further</small></span>
-        <app-icon name="arrow" />
-      </a>
-    </div>
-  </section>
+      <div class="activity-cards">
+        <a class="activity-card activity-running" routerLink="/activities">
+          <span class="activity-card-icon"><app-icon name="run" /></span>
+          <span class="activity-card-copy"><strong>Running</strong><small>Find your rhythm</small></span>
+          <app-icon name="arrow" />
+        </a>
+        <a class="activity-card activity-walking" routerLink="/activities">
+          <span class="activity-card-icon"><app-icon name="walk" /></span>
+          <span class="activity-card-copy"><strong>Walking</strong><small>Take it one step</small></span>
+          <app-icon name="arrow" />
+        </a>
+        <a class="activity-card activity-cycling" routerLink="/activities">
+          <span class="activity-card-icon"><app-icon name="cycle" /></span>
+          <span class="activity-card-copy"><strong>Cycling</strong><small>Go a little further</small></span>
+          <app-icon name="arrow" />
+        </a>
+      </div>
+    </section>
 
-  <footer class="dashboard-footnote">
-    <span class="footnote-mark"><app-icon name="shield" /></span>
-    <p><strong>Made to move at your pace.</strong> This foundation preview requests no location, makes no map requests and creates no workout data.</p>
-  </footer>
-</section>
+    <footer class="dashboard-footnote">
+      <span class="footnote-mark"><app-icon name="shield" /></span>
+      <p><strong>Made to move at your pace.</strong> This foundation preview requests no location, makes no map requests and creates no workout data.</p>
+    </footer>
+  </section>
+</ion-content>

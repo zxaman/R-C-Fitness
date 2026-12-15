@@ -10,6 +10,9 @@ interface WorkoutDao {
     @Query("SELECT * FROM workouts ORDER BY startTime DESC, id DESC LIMIT :limit")
     fun getRecent(limit: Int): List<WorkoutEntity>
 
+    @Query("SELECT * FROM workouts WHERE status IN ('in_progress', 'paused') ORDER BY startTime DESC, id DESC")
+    fun getActiveWorkouts(): List<WorkoutEntity>
+
     @Query("SELECT * FROM workouts WHERE id = :id LIMIT 1")
     fun getById(id: String): WorkoutEntity?
 
