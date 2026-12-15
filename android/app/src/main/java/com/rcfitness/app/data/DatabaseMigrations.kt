@@ -4,10 +4,14 @@ import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
 
 /**
- * Bootstrap migration for an unversioned local database. It is deliberately
- * additive/idempotent: no table or user row is dropped. Future releases must
- * add explicit version-to-version migrations and must not enable destructive
- * fallback.
+ * Additive DDL associated with the registered Room 0-to-1 migration.
+ *
+ * This does not support upgrading an existing unversioned database: SQLite
+ * treats `user_version` 0 as uninitialized, so production Room invokes
+ * `onCreate` rather than this migration. There is no historical Room v0 schema.
+ *
+ * No table or user row is dropped. Future releases must add explicit
+ * version-to-version migrations and must not enable destructive fallback.
  */
 val MIGRATION_0_1: Migration = object : Migration(0, 1) {
     override fun migrate(database: SupportSQLiteDatabase) {
