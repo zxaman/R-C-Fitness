@@ -48,8 +48,8 @@
         <div class="record-panel connection-panel" role="status" aria-live="polite">
           <span class="record-icon"><app-icon name="database" /></span>
           <div class="record-copy">
-            <p class="record-title">Local storage isn't connected in this preview.</p>
-            <p>The Android Room bridge is not included in this build. An empty state will appear only after the database confirms there are no saved workouts.</p>
+            <p class="record-title">Local storage isn't available in this preview.</p>
+            <p>The Room bridge is registered in the Android app, but a browser preview has no native database. An empty state appears only after Room confirms there are no saved workouts.</p>
           </div>
           <button class="icon-button" type="button" aria-label="Check local storage again" (click)="refreshWorkouts()">
             <app-icon name="refresh" />

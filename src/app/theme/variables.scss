@@ -1,4 +1,4 @@
-:root {
+@mixin dark-theme {
   color-scheme: dark;
   --app-background: #101820;
   --app-sidebar: #0c141a;
@@ -20,26 +20,42 @@
   --ion-text-color: var(--app-text);
 }
 
+@mixin light-theme {
+  color-scheme: light;
+  --app-background: #f3f6f2;
+  --app-sidebar: #eaf0e7;
+  --app-surface: #ffffff;
+  --app-surface-raised: #edf2ea;
+  --app-text: #17221c;
+  --app-muted: #53625a;
+  --app-accent: #78b832;
+  --app-accent-contrast: #10200b;
+  --app-border: rgb(20 35 25 / 12%);
+  --app-border-strong: rgb(20 35 25 / 20%);
+  --ion-color-primary: #78b832;
+  --ion-color-primary-rgb: 120, 184, 50;
+  --ion-color-primary-contrast: #10200b;
+  --ion-color-primary-contrast-rgb: 16, 32, 11;
+  --ion-color-primary-shade: #6aa32c;
+  --ion-color-primary-tint: #86c148;
+  --ion-background-color: var(--app-background);
+  --ion-text-color: var(--app-text);
+}
+
+:root {
+  @include dark-theme;
+}
+
 @media (prefers-color-scheme: light) {
-  :root {
-    color-scheme: light;
-    --app-background: #f3f6f2;
-    --app-sidebar: #eaf0e7;
-    --app-surface: #ffffff;
-    --app-surface-raised: #edf2ea;
-    --app-text: #17221c;
-    --app-muted: #53625a;
-    --app-accent: #78b832;
-    --app-accent-contrast: #10200b;
-    --app-border: rgb(20 35 25 / 12%);
-    --app-border-strong: rgb(20 35 25 / 20%);
-    --ion-color-primary: #78b832;
-    --ion-color-primary-rgb: 120, 184, 50;
-    --ion-color-primary-contrast: #10200b;
-    --ion-color-primary-contrast-rgb: 16, 32, 11;
-    --ion-color-primary-shade: #6aa32c;
-    --ion-color-primary-tint: #86c148;
-    --ion-background-color: var(--app-background);
-    --ion-text-color: var(--app-text);
+  :root:not([data-theme='dark']):not([data-theme='light']) {
+    @include light-theme;
   }
+}
+
+:root[data-theme='light'] {
+  @include light-theme;
+}
+
+:root[data-theme='dark'] {
+  @include dark-theme;
 }
