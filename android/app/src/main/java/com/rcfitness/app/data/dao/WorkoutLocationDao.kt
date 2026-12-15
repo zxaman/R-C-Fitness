@@ -14,6 +14,16 @@ interface WorkoutLocationDao {
     @Query("SELECT * FROM workout_locations WHERE workoutId = :workoutId ORDER BY sequenceNumber ASC")
     fun getForWorkout(workoutId: String): List<WorkoutLocationEntity>
 
+    @Query("SELECT * FROM workout_locations WHERE workoutId = :workoutId ORDER BY sequenceNumber DESC LIMIT 1")
+    fun getLatestForWorkout(workoutId: String): WorkoutLocationEntity?
+
+    @Query(
+        """SELECT * FROM workout_locations
+            WHERE workoutId = :workoutId AND distanceEligible = 1
+            ORDER BY sequenceNumber DESC LIMIT 1"""
+    )
+    fun getLatestEligibleForWorkout(workoutId: String): WorkoutLocationEntity?
+
     @Query("SELECT COUNT(*) FROM workout_locations WHERE workoutId = :workoutId")
     fun countForWorkout(workoutId: String): Int
 

@@ -54,8 +54,10 @@ data class ActivityMotionLimits(
 }
 
 /** Central place for the GPS quality, freshness, and movement thresholds. */
+const val MAXIMUM_GPS_ACCURACY_METERS = 35.0
+
 data class GpsFilterConfig(
-    val maximumAccuracyMeters: Double = 35.0,
+    val maximumAccuracyMeters: Double = MAXIMUM_GPS_ACCURACY_METERS,
     val maximumSampleAgeMillis: Long = 30_000L,
     val maximumFutureSkewMillis: Long = 5_000L,
     val motionLimits: Map<ActivityType, ActivityMotionLimits> = mapOf(

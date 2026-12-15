@@ -249,6 +249,7 @@ class WorkoutForegroundService : Service(), LocationListener {
         }
 
         updateNotification(getString(R.string.workout_notification_tracking))
+        WorkoutTrackingEvents.publishStateChanged()
         sendResult(receiver, STATUS_STARTED, workoutId = workoutId)
     }
 
@@ -276,6 +277,7 @@ class WorkoutForegroundService : Service(), LocationListener {
         )
         activeWorkoutId = paused.id
         updateNotification(getString(R.string.workout_notification_paused))
+        WorkoutTrackingEvents.publishStateChanged()
         sendResult(
             receiver,
             STATUS_PAUSED,
@@ -340,6 +342,7 @@ class WorkoutForegroundService : Service(), LocationListener {
             )
             workoutEngine = null
             updateNotification(getString(R.string.workout_notification_paused))
+            WorkoutTrackingEvents.publishStateChanged()
             Log.e(TAG, "GPS subscription failed after resume; the workout was paused again.", error)
             sendResult(
                 receiver,
@@ -351,6 +354,7 @@ class WorkoutForegroundService : Service(), LocationListener {
         }
 
         updateNotification(getString(R.string.workout_notification_tracking))
+        WorkoutTrackingEvents.publishStateChanged()
         sendResult(
             receiver,
             STATUS_RESUMED,
@@ -382,6 +386,7 @@ class WorkoutForegroundService : Service(), LocationListener {
         )
         activeWorkoutId = null
         workoutEngine = null
+        WorkoutTrackingEvents.publishStateChanged()
         sendResult(
             receiver,
             STATUS_FINISHED,
@@ -406,6 +411,7 @@ class WorkoutForegroundService : Service(), LocationListener {
         val deleted = repository.delete(workout.id)
         activeWorkoutId = null
         workoutEngine = null
+        if (deleted) WorkoutTrackingEvents.publishStateChanged()
         sendResult(
             receiver,
             if (deleted) STATUS_DISCARDED else STATUS_NO_ACTIVE_WORKOUT,
@@ -458,6 +464,7 @@ class WorkoutForegroundService : Service(), LocationListener {
                 location = entity,
                 distanceDeltaMeters = decision.distanceDeltaMeters
             )
+            WorkoutTrackingEvents.publishStateChanged()
         } catch (error: Exception) {
             Log.e(TAG, "GPS sample persistence failed; pausing to avoid tracking unrecorded movement.", error)
             pauseAfterPersistenceFailure()
@@ -525,6 +532,7 @@ class WorkoutForegroundService : Service(), LocationListener {
                     pausedAt = System.currentTimeMillis(),
                     endElapsedRealtimeMs = SystemClock.elapsedRealtime()
                 )
+                WorkoutTrackingEvents.publishStateChanged()
                 Log.w(TAG, "Workout $workoutId paused: ${blocker.status}; duration=${paused.durationSeconds}s")
             }
         } catch (error: Exception) {
@@ -546,6 +554,7 @@ class WorkoutForegroundService : Service(), LocationListener {
                     pausedAt = System.currentTimeMillis(),
                     endElapsedRealtimeMs = SystemClock.elapsedRealtime()
                 )
+                WorkoutTrackingEvents.publishStateChanged()
                 Log.w(TAG, "Workout $workoutId paused after a storage error at ${paused.durationSeconds}s")
             }
         } catch (error: Exception) {

@@ -4,7 +4,7 @@
       <a class="back-link" routerLink="/home"><app-icon name="chevron" /> Back to overview</a>
       <p class="eyebrow">CHOOSE YOUR KIND OF OUTSIDE</p>
       <h1>What sounds good <span>today?</span></h1>
-      <p class="selection-intro">Pick a movement style to preview the planned workout flow. You can change your mind any time.</p>
+      <p class="selection-intro">Pick a movement style, then start tracking from the workout screen when you're ready. You can change it before the session begins.</p>
     </header>
 
     <div class="activity-options" role="group" aria-label="Choose an activity type">
@@ -18,8 +18,8 @@
     </div>
 
     <div class="selection-footer">
-      <div class="preview-message"><app-icon name="shield" /><span>Phase 1 preview · no timer, location request or workout will start.</span></div>
-      <a class="button button-primary" [routerLink]="'/workout'" [queryParams]="{ activity: selectedActivity() }">Continue to preview <app-icon name="arrow" /></a>
+      <div class="preview-message"><app-icon name="shield" /><span>Android requests location only after you explicitly start or resume a workout. Your data stays on this device.</span></div>
+      <a class="button button-primary" [routerLink]="'/workout'" [queryParams]="{ activity: selectedActivity() }">Continue to workout <app-icon name="arrow" /></a>
     </div>
   </section>
 </ion-content>
