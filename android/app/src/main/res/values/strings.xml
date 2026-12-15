@@ -4,4 +4,13 @@
     <string name="title_activity_main">R-C-Fitness</string>
     <string name="package_name">com.rcfitness.app</string>
     <string name="custom_url_scheme">com.rcfitness.app</string>
+    <string name="workout_notification_channel">Workout tracking</string>
+    <string name="workout_notification_channel_description">Ongoing status for an active workout.</string>
+    <string name="workout_notification_title">R-C-Fitness workout</string>
+    <string name="workout_notification_starting">Preparing GPS tracking</string>
+    <string name="workout_notification_tracking">GPS workout in progress</string>
+    <string name="workout_notification_paused">Workout paused</string>
+    <string name="workout_notification_gps_disabled">Location services are off — workout paused</string>
+    <string name="workout_notification_permission_lost">Location permission is unavailable — workout paused</string>
+    <string name="workout_notification_storage_error">Workout paused after a local storage error</string>
 </resources>
