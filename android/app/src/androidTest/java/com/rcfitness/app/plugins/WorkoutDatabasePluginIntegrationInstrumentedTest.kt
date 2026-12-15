@@ -41,9 +41,10 @@ class WorkoutDatabasePluginIntegrationInstrumentedTest {
                 val handle = bridge.getPlugin(PLUGIN_ID)
                 assertNotNull("MainActivity must register WorkoutDatabase", handle)
                 assertEquals(WorkoutDatabasePlugin::class.java, handle!!.pluginClass)
-                assertEquals(
-                    setOf("getRecentWorkouts", "getSettings", "saveSettings"),
-                    handle.methods.map { it.name }.toSet()
+                val registeredMethods = handle.methods.map { it.name }.toSet()
+                assertTrue(
+                    "Missing app-specific Capacitor methods: ${APPLICATION_METHODS - registeredMethods}",
+                    registeredMethods.containsAll(APPLICATION_METHODS)
                 )
 
                 (handle.instance as WorkoutDatabasePlugin).databaseProvider = { database }
@@ -164,5 +165,6 @@ class WorkoutDatabasePluginIntegrationInstrumentedTest {
     private companion object {
         const val PLUGIN_ID = "WorkoutDatabase"
         const val RESPONSE_TIMEOUT_SECONDS = 10L
+        val APPLICATION_METHODS = setOf("getRecentWorkouts", "getSettings", "saveSettings")
     }
 }
