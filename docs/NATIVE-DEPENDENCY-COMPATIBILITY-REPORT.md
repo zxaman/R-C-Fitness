@@ -1,14 +1,14 @@
 # Native dependency compatibility report
 
 **Updated:** 2026-12-13
-**Branch:** `arena/2b8cfa70-r-c-fitness`
-**Status:** **Published-constraints-compatible Room/KSP candidate selected and implemented for Phase 1; Android build verification remains outstanding.**
+**Branch:** `arena/bc02fb74-r-c-fitness`
+**Status:** **Published-constraints-compatible Room/KSP candidate selected and implemented. The supplied Windows connected-test report records 11/11 passing tests; build/unit task outcomes and the generated schema remain incompletely evidenced.**
 
 ## Summary and decision
 
 The checked-in Android platform pins remain Capacitor `9.2.0` / AGP `9.4.1` / Gradle `9.8.2` / JDK target `21` / SDK `37` / min SDK `26`. The implementation uses AGP 9's built-in Kotlin path (documented default KGP `2.2.10`), KSP `2.3.15`, and matching stable Room runtime/compiler `2.8.5`. It does **not** apply `org.jetbrains.kotlin.android`, select KGP `2.5.0`, add Play Services Location, or change an approved version pin.
 
-Official documentation and the reviewed POMs show no published hard conflict for this candidate: the KSP minimums are met, Room's API floor is below min SDK 26, and KSP2 processor compatibility explains why Room compiler's older KSP API coordinate is not by itself a blocker. That evidence is sufficient to proceed with the user-authorized Phase 1 implementation, but it is not a successful Gradle resolution/build. Arena has no JDK, Android SDK or `adb`; KSP processing, Room schema generation, Android compilation and native tests are **not verified**.
+Official documentation and the reviewed POMs show no published hard conflict for this candidate: the KSP minimums are met, Room's API floor is below min SDK 26, and KSP2 processor compatibility explains why Room compiler's older KSP API coordinate is not by itself a blocker. Arena has no JDK, Android SDK or `adb`. The user reports Windows `:app:assembleDebug` and `:app:testDebugUnitTest` success; the supplied `phase1-test-reports.zip` contains connected instrumentation XML/HTML with 11 tests, 0 failures/errors/skips and exit code 0. The archive contains no build log/APK, unit-test report, or generated Room schema JSON. Its test timestamp (2026-12-15) is future relative to the current Arena date (2026-12-13), so confirm the host clock/provenance before using it as a dated release attestation.
 
 ## Candidate matrix
 
@@ -27,7 +27,7 @@ Official documentation and the reviewed POMs show no published hard conflict for
 - The database builder has an additive/idempotent bootstrap migration and intentionally does not enable destructive migration fallback. The project had no shipped Room schema before v1; later schema changes require explicit migrations and generated schema snapshots.
 - `WorkoutDatabasePlugin` is registered in `MainActivity` and exposes recent-workout queries plus settings read/write only. It does not expose GPS tracking/session-start calls.
 - Angular dashboard/settings use the typed Capacitor facade; browser preview remains unavailable rather than silently writing to browser storage.
-- Android instrumentation tests are authored under `android/app/src/androidTest/` for Room operations, direct-DAO invalid latitude/longitude rejection, acceptance of the ±90/±180 boundaries, trigger creation/restoration on fresh/opened/migrated databases, cascades, rollback/migration data safety and bridge JSON mapping. They have not run in this workspace.
+- Android instrumentation tests are under `android/app/src/androidTest/`. The supplied Windows report shows all 9 `FitnessDatabaseInstrumentedTest` cases and both `DatabaseJsonMapperInstrumentedTest` cases passing. These include direct-DAO coordinate constraints/boundaries, cascades, transaction rollback and trigger installation. The migration test calls `MIGRATION_0_1.migrate` directly; it is not a `MigrationTestHelper` or prior-version Room open test. No connected app/plugin UI smoke test is included.
 
 ## Verification status and remaining gate
 
@@ -40,8 +40,9 @@ Official documentation and the reviewed POMs show no published hard conflict for
 | `tsc --noEmit -p tsconfig.app.json` | Passed. |
 | `npx cap sync android` | Passed; Capacitor App `9.0.2` was synchronized. |
 | Host-side Python `sqlite3` smoke check | Passed: executed migration DDL/indexes and all eight integrity triggers, rejected an invalid coordinate, and verified workout-delete cascades. This does not validate Room schema matching or Android migration execution. |
-| Gradle dependency resolution / KSP Room processing / `assembleDebug` | Not run: no JDK/Android SDK in Arena. |
-| Generated Room schema JSON | Not yet generated. KSP export is configured under `android/app/schemas/`; first Windows build must generate, review and commit the processor-produced snapshot. |
-| Android Room instrumentation/device tests | Authored, not run; require the Windows Android toolchain and emulator/device. |
+| Windows `:app:assembleDebug` | User-reported `BUILD SUCCESSFUL`; build log/APK was not included, so not independently inspected. Arena could not run Gradle. |
+| Windows `:app:testDebugUnitTest` | User-reported `BUILD SUCCESSFUL`; no unit report was included and there are no `android/app/src/test` sources. Test count/result is unverified. |
+| Windows `:app:connectedDebugAndroidTest` | Supplied XML/HTML report: 11 tests passed, 0 failures/errors/skips, exit code `0`. Report timestamp is 2026-12-15, future relative to current Arena date 2026-12-13. |
+| Generated Room schema JSON | Not present in the archive or checkout. KSP export is configured under `android/app/schemas/`; generate, review and commit the actual processor-produced snapshot. |
 
-**Conclusion:** The evidence-based candidate is selected and integrated for Phase 1 without changing existing toolchain pins. The **published-constraints decision is complete; project build validation is still open**. Do not report the native implementation as compiled/tested until Windows verification produces a successful Gradle resolution/build, a generated schema snapshot and passing native tests. No GPS, foreground service, timer, calculation, maps, fake workouts, login/backend or Phase 2 feature was introduced.
+**Conclusion:** The evidence-based candidate is selected and integrated for Phase 1 without changing existing toolchain pins. Arena web checks passed; the supplied Windows instrumentation report records 11 connected tests passing. Windows build/unit-task successes are user-reported but lack build/unit artifacts, the generated schema JSON is missing, and the report timestamp needs confirmation. Migration-helper/version-transition, native plugin invocation and UI/restart checks remain unverified. No GPS, foreground service, timer, calculation, maps, fake workouts, login/backend or Phase 2 feature was introduced. See [the detailed audit](PHASE1-REQUIREMENT-MAP.md).
