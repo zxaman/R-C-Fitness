@@ -39,27 +39,40 @@ abstract class FitnessDatabase : RoomDatabase() {
         @Volatile
         private var instance: FitnessDatabase? = null
 
-        fun getInstance(context: Context): FitnessDatabase = instance ?: synchronized(this) {
-            instance ?: Room.databaseBuilder(
-                context.applicationContext,
-                FitnessDatabase::class.java,
-                DATABASE_NAME
-            )
-                .addMigrations(MIGRATION_0_1)
-                .addCallback(object : RoomDatabase.Callback() {
-                    override fun onCreate(database: SupportSQLiteDatabase) {
-                        DatabaseIntegrity.install(database)
-                    }
+        /**
+         * Apply the production migrations and integrity lifecycle to every builder,
+         * including in-memory test databases. Callers must not build this database
+         * without this configuration or SQLite-level guards will be absent.
+         */
+        fun configureBuilder(
+            builder: RoomDatabase.Builder<FitnessDatabase>
+        ): RoomDatabase.Builder<FitnessDatabase> = builder
+            .addMigrations(MIGRATION_0_1)
+            .addCallback(integrityCallback())
 
-                    override fun onOpen(database: SupportSQLiteDatabase) {
-                        // Keep SQLite-side guards present after a safe upgrade or restored DB.
-                        DatabaseIntegrity.install(database)
-                    }
-                })
+        fun getInstance(context: Context): FitnessDatabase = instance ?: synchronized(this) {
+            instance ?: configureBuilder(
+                Room.databaseBuilder(
+                    context.applicationContext,
+                    FitnessDatabase::class.java,
+                    DATABASE_NAME
+                )
+            )
                 // Intentionally no fallbackToDestructiveMigration(): app data is never dropped
                 // to recover from an unknown schema version.
                 .build()
                 .also { instance = it }
+        }
+
+        private fun integrityCallback(): RoomDatabase.Callback = object : RoomDatabase.Callback() {
+            override fun onCreate(database: SupportSQLiteDatabase) {
+                DatabaseIntegrity.install(database)
+            }
+
+            override fun onOpen(database: SupportSQLiteDatabase) {
+                // Restore SQLite-side guards on existing or safely upgraded databases too.
+                DatabaseIntegrity.install(database)
+            }
         }
     }
 }
