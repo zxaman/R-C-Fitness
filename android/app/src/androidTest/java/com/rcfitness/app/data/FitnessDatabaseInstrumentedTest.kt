@@ -1,6 +1,7 @@
 package com.rcfitness.app.data
 
 import android.database.sqlite.SQLiteConstraintException
+import android.database.sqlite.SQLiteDatabase
 import androidx.room.Room
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
@@ -36,7 +37,9 @@ class FitnessDatabaseInstrumentedTest {
     @Before
     fun createDatabase() {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
-        database = Room.inMemoryDatabaseBuilder(context, FitnessDatabase::class.java)
+        database = FitnessDatabase.configureBuilder(
+            Room.inMemoryDatabaseBuilder(context, FitnessDatabase::class.java)
+        )
             .allowMainThreadQueries()
             .build()
         workouts = WorkoutRepository(database)
@@ -105,26 +108,125 @@ class FitnessDatabaseInstrumentedTest {
     }
 
     @Test
-    fun databaseTriggersRejectInvalidCoordinatesEvenIfDaoIsCalledDirectly() {
-        val parent = workout(id = "coordinate-parent", startTime = 40_000L)
-        workouts.save(parent)
-        val invalid = location(parent.id, sequence = 0).copy(latitude = 91.0)
+    fun freshDatabaseInstallsLocationIntegrityTriggers() {
+        val triggerNames = locationIntegrityTriggerNames(database)
 
-        assertThrows(SQLiteConstraintException::class.java) {
-            database.workoutLocationDao().insert(invalid)
-        }
-        assertEquals(0, locations.getForWorkout(parent.id).size)
+        assertTrue(triggerNames.contains("integrity_locations_insert"))
+        assertTrue(triggerNames.contains("integrity_locations_update"))
     }
 
     @Test
-    fun bootstrapMigrationIsIdempotentAndDoesNotDeleteExistingRows() {
+    fun databaseTriggersRejectInvalidCoordinatesAndAcceptValidBoundariesThroughDao() {
+        val parent = workout(id = "coordinate-parent", startTime = 40_000L)
+        workouts.save(parent)
+
+        val invalidCoordinates = listOf(
+            location(parent.id, sequence = 0).copy(latitude = 90.0001),
+            location(parent.id, sequence = 1).copy(latitude = -90.0001),
+            location(parent.id, sequence = 2).copy(longitude = 180.0001),
+            location(parent.id, sequence = 3).copy(longitude = -180.0001)
+        )
+        invalidCoordinates.forEach { invalid ->
+            assertThrows(SQLiteConstraintException::class.java) {
+                // Deliberately bypass WorkoutLocationRepository validation.
+                database.workoutLocationDao().insert(invalid)
+            }
+        }
+        assertEquals(0, locations.getForWorkout(parent.id).size)
+
+        val validBoundaries = listOf(
+            location(parent.id, sequence = 4).copy(latitude = -90.0, longitude = -180.0),
+            location(parent.id, sequence = 5).copy(latitude = -90.0, longitude = 180.0),
+            location(parent.id, sequence = 6).copy(latitude = 90.0, longitude = -180.0),
+            location(parent.id, sequence = 7).copy(latitude = 90.0, longitude = 180.0)
+        )
+        validBoundaries.forEach { boundary ->
+            // Boundary values are also inserted directly through the DAO.
+            database.workoutLocationDao().insert(boundary)
+        }
+        assertEquals(4, locations.getForWorkout(parent.id).size)
+    }
+
+    @Test
+    fun bootstrapMigrationPreservesRowsAndRestoresLocationTriggers() {
         val parent = workout(id = "migration-preserved", startTime = 50_000L)
         workouts.save(parent)
 
-        MIGRATION_0_1.migrate(database.openHelper.writableDatabase)
+        val sqlite = database.openHelper.writableDatabase
+        sqlite.execSQL("DROP TRIGGER IF EXISTS `integrity_locations_insert`")
+        sqlite.execSQL("DROP TRIGGER IF EXISTS `integrity_locations_update`")
+        assertFalse(locationIntegrityTriggerNames(database).contains("integrity_locations_insert"))
+        assertFalse(locationIntegrityTriggerNames(database).contains("integrity_locations_update"))
+        MIGRATION_0_1.migrate(sqlite)
 
         assertNotNull(workouts.getById(parent.id))
         assertEquals(1, database.workoutDao().count())
+        assertTrue(locationIntegrityTriggerNames(database).contains("integrity_locations_insert"))
+        assertTrue(locationIntegrityTriggerNames(database).contains("integrity_locations_update"))
+        assertThrows(SQLiteConstraintException::class.java) {
+            database.workoutLocationDao().insert(
+                location(parent.id, sequence = 0).copy(longitude = -180.0001)
+            )
+        }
+    }
+
+    @Test
+    fun openingExistingDatabaseRestoresTriggersWithoutDroppingWorkoutRows() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val databaseName = "fitness-existing-instrumented-test.db"
+        context.deleteDatabase(databaseName)
+
+        try {
+            val parent = workout(id = "existing-database-row", startTime = 55_000L)
+            val originalDatabase = FitnessDatabase.configureBuilder(
+                Room.databaseBuilder(context, FitnessDatabase::class.java, databaseName)
+            )
+                .allowMainThreadQueries()
+                .build()
+            try {
+                WorkoutRepository(originalDatabase).save(parent)
+            } finally {
+                originalDatabase.close()
+            }
+
+            val databaseFile = context.getDatabasePath(databaseName)
+            val existingSqlite = SQLiteDatabase.openDatabase(
+                databaseFile.absolutePath,
+                null,
+                SQLiteDatabase.OPEN_READWRITE
+            )
+            try {
+                existingSqlite.execSQL("DROP TRIGGER IF EXISTS `integrity_locations_insert`")
+                existingSqlite.execSQL("DROP TRIGGER IF EXISTS `integrity_locations_update`")
+                val missingTriggers = existingSqlite.rawQuery(
+                    "SELECT name FROM sqlite_master WHERE type = 'trigger' AND tbl_name = 'workout_locations'",
+                    null
+                )
+                missingTriggers.use { assertFalse(it.moveToFirst()) }
+            } finally {
+                existingSqlite.close()
+            }
+
+            val reopenedDatabase = FitnessDatabase.configureBuilder(
+                Room.databaseBuilder(context, FitnessDatabase::class.java, databaseName)
+            )
+                .allowMainThreadQueries()
+                .build()
+            try {
+                assertNotNull(WorkoutRepository(reopenedDatabase).getById(parent.id))
+                assertEquals(1, reopenedDatabase.workoutDao().count())
+                assertTrue(locationIntegrityTriggerNames(reopenedDatabase).contains("integrity_locations_insert"))
+                assertThrows(SQLiteConstraintException::class.java) {
+                    reopenedDatabase.workoutLocationDao().insert(
+                        location(parent.id, sequence = 0).copy(latitude = -90.0001)
+                    )
+                }
+            } finally {
+                reopenedDatabase.close()
+            }
+        } finally {
+            context.deleteDatabase(databaseName)
+        }
     }
 
     @Test
@@ -132,6 +234,19 @@ class FitnessDatabaseInstrumentedTest {
         val invalid = workout(id = "bad-value", startTime = 60_000L).copy(distanceMeters = -1.0)
         assertThrows(IllegalArgumentException::class.java) { workouts.save(invalid) }
         assertEquals(0, database.workoutDao().count())
+    }
+
+    private fun locationIntegrityTriggerNames(database: FitnessDatabase): Set<String> {
+        val cursor = database.openHelper.writableDatabase.query(
+            "SELECT name FROM sqlite_master WHERE type = 'trigger' AND tbl_name = 'workout_locations'"
+        )
+        return cursor.use {
+            buildSet {
+                while (it.moveToNext()) {
+                    add(it.getString(0))
+                }
+            }
+        }
     }
 
     private fun workout(id: String, startTime: Long): WorkoutEntity = WorkoutEntity(

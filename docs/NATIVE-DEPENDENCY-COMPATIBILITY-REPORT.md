@@ -23,11 +23,11 @@ Official documentation and the reviewed POMs show no published hard conflict for
 ## Implementation added
 
 - `android/build.gradle` loads KSP `2.3.15`; `android/app/build.gradle` applies KSP, adds Room `2.8.5`, and configures Room schema export.
-- `FitnessDatabase` is schema version 1 with workout, location, segment and singleton settings entities, enum converters, DAOs, repositories, transaction handling, foreign-key cascades, indexes and SQLite integrity triggers.
+- `FitnessDatabase` is schema version 1 with workout, location, segment and singleton settings entities, enum converters, DAOs, repositories, transaction handling, foreign-key cascades, indexes and SQLite integrity triggers. Production and instrumentation builders share `configureBuilder`, which attaches the migration and trigger callbacks; guards are installed on creation/open and by the bootstrap migration.
 - The database builder has an additive/idempotent bootstrap migration and intentionally does not enable destructive migration fallback. The project had no shipped Room schema before v1; later schema changes require explicit migrations and generated schema snapshots.
 - `WorkoutDatabasePlugin` is registered in `MainActivity` and exposes recent-workout queries plus settings read/write only. It does not expose GPS tracking/session-start calls.
 - Angular dashboard/settings use the typed Capacitor facade; browser preview remains unavailable rather than silently writing to browser storage.
-- Android instrumentation tests are authored under `android/app/src/androidTest/` for Room operations, constraints, cascades, rollback/migration safety and bridge JSON mapping. They have not run.
+- Android instrumentation tests are authored under `android/app/src/androidTest/` for Room operations, direct-DAO invalid latitude/longitude rejection, acceptance of the ±90/±180 boundaries, trigger creation/restoration on fresh/opened/migrated databases, cascades, rollback/migration data safety and bridge JSON mapping. They have not run in this workspace.
 
 ## Verification status and remaining gate
 
