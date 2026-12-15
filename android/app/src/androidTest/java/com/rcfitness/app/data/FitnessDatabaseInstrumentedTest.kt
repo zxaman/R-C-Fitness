@@ -14,6 +14,7 @@ import com.rcfitness.app.data.model.NativeAppSettings
 import com.rcfitness.app.data.model.ThemePreference
 import com.rcfitness.app.data.model.WorkoutStatus
 import com.rcfitness.app.data.repository.SettingsRepository
+import com.rcfitness.app.data.repository.WorkoutExecutionRepository
 import com.rcfitness.app.data.repository.WorkoutLocationRepository
 import com.rcfitness.app.data.repository.WorkoutRepository
 import com.rcfitness.app.data.repository.WorkoutSegmentRepository
@@ -240,6 +241,89 @@ class FitnessDatabaseInstrumentedTest {
             )
         }
         assertEquals(second.id, workouts.getActiveWorkout()?.id)
+    }
+
+    @Test
+    fun acceptedAndRejectedGpsSamplesPersistInOrderAndOnlyAcceptedDistanceAccumulates() {
+        val active = activeWorkout(id = "gps-persistence", startTime = 450_000L)
+        workouts.startWorkout(
+            active,
+            openSegment(active.id, active.startTime, startElapsedRealtimeMs = 100_000L)
+        )
+        val execution = WorkoutExecutionRepository(database)
+
+        val first = execution.recordLocation(
+            workoutId = active.id,
+            location = location(active.id, sequence = 0).copy(
+                sequenceNumber = 0,
+                recordedAt = 451_000L,
+                distanceEligible = true,
+                rejectionReason = null
+            ),
+            distanceDeltaMeters = 0.0
+        )
+        val rejected = execution.recordLocation(
+            workoutId = active.id,
+            location = location(active.id, sequence = 1).copy(
+                sequenceNumber = 0,
+                recordedAt = 452_000L,
+                distanceEligible = false,
+                rejectionReason = "inaccurate"
+            ),
+            distanceDeltaMeters = 0.0
+        )
+        val nextEligible = execution.recordLocation(
+            workoutId = active.id,
+            location = location(active.id, sequence = 2).copy(
+                sequenceNumber = 0,
+                recordedAt = 453_000L,
+                distanceEligible = true,
+                rejectionReason = null
+            ),
+            distanceDeltaMeters = 12.5
+        )
+
+        assertEquals(listOf(0, 1, 2), listOf(first.sequenceNumber, rejected.sequenceNumber, nextEligible.sequenceNumber))
+        assertEquals(listOf(true, false, true), locations.getForWorkout(active.id).map { it.distanceEligible })
+        assertEquals(listOf(null, "inaccurate", null), locations.getForWorkout(active.id).map { it.rejectionReason })
+        assertEquals(12.5, workouts.getById(active.id)!!.distanceMeters, 0.0)
+    }
+
+    @Test
+    fun failedGpsMetricUpdateRollsBackItsLocationInsert() {
+        val active = activeWorkout(id = "gps-transaction-rollback", startTime = 460_000L)
+        workouts.startWorkout(
+            active,
+            openSegment(active.id, active.startTime, startElapsedRealtimeMs = 110_000L)
+        )
+        database.openHelper.writableDatabase.execSQL(
+            """CREATE TRIGGER `test_abort_gps_workout_update`
+                BEFORE UPDATE ON `workouts`
+                WHEN NEW.`id` = '${active.id}'
+                BEGIN SELECT RAISE(ABORT, 'Injected GPS metric failure'); END"""
+        )
+        database.openHelper.writableDatabase.execSQL(
+            """CREATE TRIGGER `test_abort_gps_workout_insert`
+                BEFORE INSERT ON `workouts`
+                WHEN NEW.`id` = '${active.id}'
+                BEGIN SELECT RAISE(ABORT, 'Injected GPS metric failure'); END"""
+        )
+
+        assertThrows(SQLiteConstraintException::class.java) {
+            WorkoutExecutionRepository(database).recordLocation(
+                workoutId = active.id,
+                location = location(active.id, sequence = 0).copy(
+                    sequenceNumber = 0,
+                    recordedAt = 461_000L,
+                    distanceEligible = true,
+                    rejectionReason = null
+                ),
+                distanceDeltaMeters = 20.0
+            )
+        }
+
+        assertTrue(locations.getForWorkout(active.id).isEmpty())
+        assertEquals(active, workouts.getById(active.id))
     }
 
     @Test
