@@ -13,7 +13,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 
-/** Validates the exported v1 schema and the Room-managed 0-to-1 bootstrap migration. */
+/** Validates the exported v1 schema and fresh production Room database creation. */
 @RunWith(AndroidJUnit4::class)
 class FitnessDatabaseMigrationInstrumentedTest {
     @get:Rule
@@ -87,60 +87,41 @@ class FitnessDatabaseMigrationInstrumentedTest {
     }
 
     @Test
-    fun migrationTestHelperRunsRoomBootstrapMigrationFromUnversionedLegacyFixture() {
+    fun productionRoomCreatesFreshVersionOneDatabaseAndIntegrityTriggers() {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
-        val databaseName = "fitness-room-bootstrap-migration-instrumented-test.db"
+        val databaseName = "fitness-fresh-production-database-instrumented-test.db"
         context.deleteDatabase(databaseName)
 
         try {
-            // Start from the KSP-exported v1 shape, then reduce it to a legacy unversioned
-            // file: preserve one old workout table/row, remove Room metadata and tables/indexes
-            // that the bootstrap migration is responsible for creating, and reset user_version.
-            // There is no historical Room v0 export; this is a synthetic pre-Room fixture.
-            val legacyDatabase = schemaHelper.createDatabase(databaseName, 1)
-            try {
-                legacyDatabase.execSQL(
-                    """INSERT INTO `workouts` (
-                        `id`, `activityType`, `startTime`, `endTime`, `durationSeconds`,
-                        `movingDurationSeconds`, `distanceMeters`, `averageSpeed`, `maximumSpeed`,
-                        `averagePaceSecondsPerKm`, `calories`, `status`, `timeZoneId`,
-                        `lastHeartbeatAt`, `bootCount`, `bodyMassKgSnapshot`, `createdAt`, `updatedAt`
-                    ) VALUES (
-                        'legacy-room-upgrade-row', 'running', 1000, 11000, 10, 9, 50.0, 5.0, 6.0,
-                        200.0, NULL, 'completed', 'UTC', NULL, 1, NULL, 1000, 11000
-                    )"""
-                )
-                legacyDatabase.execSQL("DROP INDEX IF EXISTS `index_workouts_activityType_startTime`")
-                legacyDatabase.execSQL("DROP INDEX IF EXISTS `index_workouts_startTime`")
-                legacyDatabase.execSQL("DROP TABLE `workout_locations`")
-                legacyDatabase.execSQL("DROP TABLE `workout_segments`")
-                legacyDatabase.execSQL("DROP TABLE `app_settings`")
-                legacyDatabase.execSQL("DROP TABLE `room_master_table`")
-                legacyDatabase.version = 0
-                assertEquals(0, legacyDatabase.version)
-            } finally {
-                legacyDatabase.close()
-            }
-
-            // MigrationTestHelper uses Room's migration selection/upgrade path and checks the
-            // final schema against the actual exported v1 JSON.
-            val migratedDatabase = schemaHelper.runMigrationsAndValidate(
-                databaseName,
-                1,
-                true,
-                MIGRATION_0_1
+            val database = FitnessDatabase.configureBuilder(
+                Room.databaseBuilder(context, FitnessDatabase::class.java, databaseName)
             )
+                .allowMainThreadQueries()
+                .build()
             try {
-                assertEquals(1, migratedDatabase.version)
-                migratedDatabase.query(
-                    "SELECT `distanceMeters`, `status` FROM `workouts` WHERE `id` = 'legacy-room-upgrade-row'"
+                val sqlite = database.openHelper.writableDatabase
+                assertEquals(1, sqlite.version)
+                assertEquals(0, database.workoutDao().count())
+
+                val expectedTables = setOf(
+                    "workouts",
+                    "workout_locations",
+                    "workout_segments",
+                    "app_settings"
+                )
+                val tableNames = sqlite.query(
+                    "SELECT name FROM sqlite_master WHERE type = 'table'"
                 ).use { cursor ->
-                    assertTrue(cursor.moveToFirst())
-                    assertEquals(50.0, cursor.getDouble(0), 0.0)
-                    assertEquals("completed", cursor.getString(1))
-                    assertTrue(!cursor.moveToNext())
+                    buildSet {
+                        while (cursor.moveToNext()) add(cursor.getString(0))
+                    }
                 }
-                val triggerNames = migratedDatabase.query(
+                assertTrue(
+                    "Missing fresh Room tables: ${expectedTables - tableNames}",
+                    tableNames.containsAll(expectedTables)
+                )
+
+                val triggerNames = sqlite.query(
                     "SELECT name FROM sqlite_master WHERE type = 'trigger' AND tbl_name = 'workout_locations'"
                 ).use { cursor ->
                     buildSet {
@@ -150,7 +131,7 @@ class FitnessDatabaseMigrationInstrumentedTest {
                 assertTrue(triggerNames.contains("integrity_locations_insert"))
                 assertTrue(triggerNames.contains("integrity_locations_update"))
             } finally {
-                migratedDatabase.close()
+                database.close()
             }
         } finally {
             context.deleteDatabase(databaseName)
