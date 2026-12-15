@@ -6,11 +6,11 @@ See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for architecture, schema requir
 
 ## Phase 1 status
 
-The approved Linux workflow has produced the Angular/Ionic/Capacitor web foundation, a responsive app shell and navigation, activity selection, route placeholders, local preference/permission guidance placeholders, and a dashboard that handles loading, native-storage-unavailable, query-error, genuinely-empty and populated states separately. The UI never seeds sample workouts or statistics. It shows an empty state only after a successful native query returns no rows.
+Phase 1 now includes the Angular/Ionic/Capacitor foundation, responsive dashboard, a Room schema v1 implementation, Kotlin Capacitor database plugin, Room repositories, and a native-backed settings page. The dashboard distinguishes native-unavailable, query-error, genuinely-empty and populated states; the application never seeds sample workouts or statistics. Settings and workout reads use Room through the typed plugin, with no browser-storage fallback.
 
-A Capacitor Android Java shell was generated from `@capacitor/android@9.2.0` and synced. **It is not a Room-backed app yet:** Kotlin/KSP/Room/Google Play Services Location compatibility with the pinned Android toolchain is unresolved. No native Room schema, Kotlin database bridge, persistent settings or real database operations have been implemented or claimed. In the web preview the dashboard honestly reports that the Android database plugin is unavailable.
+The dependency path selected from official docs/POM evidence is AGP 9 built-in Kotlin (KGP `2.2.10` default), KSP `2.3.15`, and Room `2.8.5`, preserving Capacitor `9.2.0`, AGP `9.4.1`, Gradle `9.8.2`, JDK target `21` and SDK `37`. This is compatible with reviewed published constraints, but not yet verified by this project's Android build: Arena has no JDK or Android SDK, so Gradle resolution, KSP code generation, generated Room schema JSON, Android compilation and native instrumentation tests remain outstanding. The browser preview correctly reports that native Room is unavailable.
 
-No GPS collection, location permission prompt, timer, distance/speed/pace/calorie calculation, background service, map, tile request, fake workout, login, backend or Phase 2 feature has been added. Do not begin Phase 2 without separate explicit approval.
+No GPS collection, location permission prompt, timer, distance/speed/pace/calorie calculation, foreground/background service, map/tile request, fake workout, login, backend or Phase 2 feature has been added. Do not begin Phase 2 without separate explicit approval.
 
 ## Approved stack
 
@@ -21,16 +21,16 @@ No GPS collection, location permission prompt, timer, distance/speed/pace/calori
 - Sass `1.109.0`; Vitest `4.1.12` and jsdom `28.1.0` for the web test runner.
 - The generated Android shell uses AGP `9.4.1`, Gradle wrapper `9.8.2`, min SDK `26`, compile/target SDK `37`, and Java source/target `21`, as specified by the Capacitor 9.2.0 template.
 
-### Native compatibility gate — open; implementation not approved
+### Native compatibility decision — implementation selected; build verification pending
 
-The 2026-12-13 official-source review found plausible candidates, but did not prove the exact resolved Gradle graph or a successful Android/Room build for AGP `9.4.1`, Gradle `9.8.2`, JDK `21` and SDK `37`. The required approval to implement Room has not been given, and no native dependency or Room source is integrated.
+The 2026-12-13 official-source/POM review supports the Phase 1 candidate used in this branch. It satisfies published constraints and preserves every existing Capacitor/AGP/Gradle/JDK/SDK pin, but it does not substitute for running Android Gradle/KSP on Windows:
 
-- Kotlin's current compatibility table lists KGP `2.5.0` as fully supported with AGP through `9.4.1` and Gradle through `9.8.1`. The pinned AGP is within that range; the pinned Gradle `9.8.2` is one patch above its fully supported maximum. Kotlin permits newer Gradle with caveats, so this is not proof of incompatibility but is not a fully supported KGP/Gradle pair. AGP 9.4's built-in Kotlin default/minimum KGP is `2.2.10`; `2.5.0` is not selected.
-- KSP `2.3.15` publishes minimums of KGP `2.2.10+`, Gradle `8.13+`, and AGP `8.12+` (or AGP `9.0.0-alpha14+` with built-in Kotlin). Those floors are met but do not establish the exact Room/KSP integration or this project's build.
-- AndroidX lists stable Room `2.8.5`; its Kotlin example uses matching Room runtime/compiler with KSP, and its min SDK 23 is below this app's 26. The Room compiler POM references KSP API `2.0.10-1.0.24`; KSP2 documents binary compatibility with KSP1 processors, but the actual processor classpath and code generation remain untested.
-- Google's current setup guide lists Play Services Location `21.4.0`; its POM dependencies were inspected. The AAR metadata/final graph were not verified, and this GPS dependency is not needed or in scope for Phase 1.
+- AGP `9.4.1` supplies built-in Kotlin with documented KGP `2.2.10` default/minimum. The project does not apply `org.jetbrains.kotlin.android` or override the built-in KGP.
+- KSP `2.3.15` publishes minimums of KGP `2.2.10+`, Gradle `8.13+`, and AGP `8.12+` (or AGP 9 built-in Kotlin); these floors are met.
+- AndroidX lists stable Room `2.8.5`, matching Room runtime/compiler with KSP, and a min SDK floor of 23 (the app uses 26). The Room compiler POM references KSP API `2.0.10-1.0.24`; KSP2 documents binary compatibility with KSP1 processors. This is not proof of actual project code generation.
+- KGP `2.5.0` is not selected: its fully supported Gradle maximum is `9.8.1`, one patch below the pinned wrapper `9.8.2`. Play Services Location `21.4.0` is not added; GPS is out of scope for Phase 1.
 
-See [the native compatibility investigation](docs/NATIVE-COMPATIBILITY-INVESTIGATION.md), [the report](docs/NATIVE-DEPENDENCY-COMPATIBILITY-REPORT.md), and [section 9 of the architecture](docs/ARCHITECTURE.md#9-dependency-and-android-compatibility-list). The web build does not depend on a Windows SDK. Preserve all approved toolchain pins; do not implement Room or proceed to Phase 2 until the compatibility gate and required approval are resolved.
+The implementation includes Room schema v1 source, repositories/migration policy, the Kotlin plugin and Angular dashboard/settings integration. The generated schema JSON, Gradle dependency resolution, Room code generation, Android compile and instrumentation tests still need Windows/JDK 21/SDK 37 verification. See [the native compatibility investigation](docs/NATIVE-COMPATIBILITY-INVESTIGATION.md), [compatibility report](docs/NATIVE-DEPENDENCY-COMPATIBILITY-REPORT.md) and [architecture §9](docs/ARCHITECTURE.md#9-dependency-and-android-compatibility-list).
 
 ## Getting started
 
@@ -63,7 +63,7 @@ npx cap sync android
 
 ## Windows verification commands (PowerShell)
 
-The Linux workflow verified Capacitor platform generation and sync without accessing the Windows SDK. It did **not** run an Android compilation because this sandbox has no Java, Android SDK or `adb`. On Windows, install JDK 21, Android SDK Platform 37 and SDK Build Tools 36.0.0 (AGP 9.4's documented default) in Android Studio; then run from the repository root with the pinned Node/npm versions on `PATH`:
+The Linux/Arena workflow verified the web build, tests, type-check and Capacitor sync, but did **not** run Android Gradle because this workspace has no Java/JDK, Android SDK or `adb`. On Windows, install JDK 21, Android SDK Platform 37 and SDK Build Tools 36.0.0 (AGP 9.4's documented default) in Android Studio. Run from the repository root with Node/npm versions pinned above on `PATH`:
 
 ```powershell
 node --version  # v24.15.0
@@ -81,53 +81,53 @@ java -version  # Must report JDK 21.
 
 Push-Location .\android
 .\gradlew.bat --version
-.\gradlew.bat assembleDebug
+.\gradlew.bat :app:dependencies
+.\gradlew.bat :app:assembleDebug
+if (-not (Test-Path .\app\schemas\com.rcfitness.app.data.FitnessDatabase\1.json)) { throw 'Room schema export was not generated; review the KSP task.' }
+.\gradlew.bat :app:connectedDebugAndroidTest
 Pop-Location
 
 $Adb = Join-Path $SdkPath 'platform-tools\adb.exe'
 & $Adb devices
+# Install only on an authorized emulator or device, if desired.
 & $Adb install -r .\android\app\build\outputs\apk\debug\app-debug.apk
 ```
 
-Only an authorized device/emulator can be used for installation. After actual Room tests exist, run the applicable tasks; the instrumentation task needs a running emulator or connected device:
-
-```powershell
-Push-Location .\android
-.\gradlew.bat :app:testDebugUnitTest
-.\gradlew.bat :app:connectedDebugAndroidTest
-Pop-Location
-```
-
-**Current limitation:** no Room implementation or database test sources exist, and no Android build, Room test, APK install or device/database verification has run here. These Gradle test tasks are future commands; a successful task with no Room tests is not database verification. The compatibility gate remains open and explicit approval is still required before adding Room. Until then, `assembleDebug` and APK installation would verify only the generated Capacitor Java shell. See the [Phase 1 requirement-to-location checklist](docs/PHASE1-REQUIREMENT-MAP.md).
+Inspect the processor-generated Room JSON, then commit the genuine snapshot under `android/app/schemas/`; do not hand-author an identity hash. The instrumentation task requires a running emulator or connected device. `assembleDebug` alone does not prove Room migration/runtime behavior; the database/bridge tests must also pass. See the [Phase 1 requirement map](docs/PHASE1-REQUIREMENT-MAP.md) for test coverage and current status.
 
 ## Repository structure
 
 ```text
-android/                        Capacitor 9.2.0 Java shell and Gradle wrapper
-src/app/
-  core/models/                   Typed activity, settings and workout-summary models
-  core/native/                   Typed JavaScript plugin contract (no Kotlin Room plugin yet)
-  core/services/                 Dashboard-facing Capacitor data boundary
-  features/dashboard/            Honest native-storage and empty/error states
-  features/activity-selection/   Running, walking and cycling selection
-  features/placeholder/          Workout/history/settings/map/permission placeholders
-  shared/components/app-icon/    Inline SVG icon component
-  theme/                         Shared SCSS theme
-src/environments/                Non-secret environment flags
-public/                          Static web assets
-docs/ARCHITECTURE.md             Architecture, native gate, schema and verification plan
+android/app/src/main/java/com/rcfitness/app/data/     Room v1 entities, DAOs, migrations and repositories
+android/app/src/main/java/com/rcfitness/app/plugins/  Kotlin Capacitor database bridge and JSON mapper
+android/app/src/androidTest/                         Room, migration, transaction and bridge tests
+android/app/schemas/                                  Room export target (generated JSON awaits Windows build)
+src/app/core/models/                                  Typed activity, settings and workout-summary models
+src/app/core/native/                                  Typed Capacitor plugin contract
+src/app/core/services/                                Room-backed bridge facade and settings/theme service
+src/app/features/dashboard/                           Recent Room query and empty/error states
+src/app/features/settings/                            Native-backed preference form
+src/app/features/activity-selection/                  Running, walking and cycling selection
+src/app/features/placeholder/                          Workout/history/map/permission placeholders
+src/app/shared/components/app-icon/                    Inline SVG icon component
+src/app/theme/                                          Shared SCSS theme
+src/environments/                                       Non-secret environment flags
+public/                                                 Static web assets
+docs/                                                   Architecture, compatibility, checklist and verification
 ```
 
 ## Verification record
 
-Verified with the pinned Node.js `24.15.0` / npm `12.0.2` runtime on Linux (the host defaults were Node `22.22.3` / npm `10.9.8`):
+Verified with the pinned Node.js `24.15.0` / npm `12.0.2` runtime on Linux (host defaults: Node `22.22.3` / npm `10.9.8`):
 
 - `npm ci` — passed from `package-lock.json`.
-- `npm run build` — passed; Angular production output is `dist/r-c-fitness`, 525.02 kB raw initial bundle / 141.47 kB estimated transfer.
-- `npm test` — passed, 3 web tests.
+- `npm run build` — passed; Angular output is `dist/r-c-fitness`, 536.77 kB raw initial bundle / 145.54 kB estimated transfer.
+- `npm test` — passed, 13 tests across four specs (app, database service, dashboard and settings).
 - `tsc --noEmit -p tsconfig.app.json` — passed.
-- `npx cap add android` and `npx cap sync android` — passed using the Capacitor 9.2.0 template; one Android plugin (`@capacitor/app@9.0.2`) was detected.
-- Android `assembleDebug`, Room schema/migration/CRUD/rollback/cascade tests, offline native empty-state verification and physical-device tests — **not performed**.
+- `npm run cap:sync` (`cap sync android`) — passed; Capacitor App `9.0.2` detected.
+- Host-side Python `sqlite3` smoke check — migration DDL/indexes and all eight integrity triggers executed, invalid coordinates were rejected, and deleting a workout cascaded to location/segment rows. This does **not** verify Room schema matching, KSP output or Android migration execution.
+- Android `:app:dependencies`, `assembleDebug`, Room/KSP code generation, generated schema JSON, Room instrumentation tests, offline native empty-state/settings persistence and physical-device tests — **not performed** because no JDK, Android SDK or `adb` is available in Arena.
+- Native instrumentation tests are present under `android/app/src/androidTest/`. Schema export is configured, but the actual Room-generated `1.json` still needs to be generated/reviewed/committed on Windows.
 - No MapTiler key or map-tile integration is configured. OSM mobile User-Agent/cache-policy compliance is unverified and no OSM requests are enabled.
 
 Security note (2026-12-13): npm audit reported **30 findings** in the full dependency tree (2 low, 15 moderate, 12 high, 1 critical); `npm audit --omit=dev` reported **6** (2 moderate, 4 high), including advisories affecting the explicitly pinned Angular `21.2.11` packages. The pinned versions were not changed because the approved stack specifies `21.2.11`; this is **not a clean audit**. Review the advisories and approve a same-line patch update before relying on this as a production release. `npm ci` also warned that install scripts for several optional native build dependencies were blocked by npm's script-approval defaults; the verified web build and tests still passed.

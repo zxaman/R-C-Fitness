@@ -1,7 +1,7 @@
 # Native Android compatibility investigation — 2026-12-13
 
 **Scope:** Evaluate Kotlin/KGP `2.5.0`, KSP `2.3.15`, Room `2.8.5`, and Play Services Location `21.4.0` against the pinned Capacitor Android toolchain.
-**Decision:** **Gate remains open; no native dependency or Room implementation is approved or integrated.** Published constraints identify plausible paths, but they do not prove this project's resolved Gradle graph, Room code generation, or Android build. The required implementation approval has not been given.
+**Decision:** **AGP built-in Kotlin/KGP `2.2.10` default + KSP `2.3.15` + Room `2.8.5` selected and implemented for authorized Phase 1. Published constraints show no hard conflict, but exact Gradle resolution, Room code generation and Android build remain unverified.**
 
 ## Pinned project baseline
 
@@ -14,7 +14,7 @@
 | Compile / target SDK | `37` / `37` | Existing checked-in template. |
 | Minimum SDK | `26` | Existing checked-in template. |
 
-No Kotlin, KSP, Room, or Play Services Location dependency is currently selected in the repository. No Gradle dependency resolution, Android compilation, Room code generation, native test, or device test has run.
+The repository now selects AGP 9 built-in Kotlin (KGP `2.2.10` default), KSP `2.3.15`, and Room runtime/compiler `2.8.5`; the existing AGP/Gradle/SDK/JDK pins are unchanged. The dependencies and Room/Capacitor source are integrated, but no Gradle dependency resolution, Android compilation, KSP Room generation, native test, or device test has run because this workspace has no JDK or Android SDK. Play Services Location remains unselected and out of Phase 1 scope.
 
 ## Findings
 
@@ -26,7 +26,7 @@ No Kotlin, KSP, Room, or Play Services Location dependency is currently selected
 
 ### KSP `2.3.15`
 
-The versioned [KSP `2.3.15` README](https://github.com/google/ksp/blob/2.3.15/README.md) sets minimums of KGP `2.2.10+`, Gradle `8.13+`, and AGP `8.12.0+` (or AGP `9.0.0-alpha14+` when using built-in Kotlin). It states that KSP 2.x versions are decoupled from Kotlin and can be upgraded independently when the KGP and build tools meet those minimums. The candidate `2.3.15` therefore meets its published minimums against this project's AGP `9.4.1`, Gradle `9.8.2`, and either AGP's KGP `2.2.10` default or the proposed KGP `2.5.0`.
+The versioned [KSP `2.3.15` README](https://github.com/google/ksp/blob/2.3.15/README.md) sets minimums of KGP `2.2.10+`, Gradle `8.13+`, and AGP `8.12.0+` (or AGP `9.0.0-alpha14+` when using built-in Kotlin). It states that KSP 2.x versions are decoupled from Kotlin and can be upgraded independently when the KGP and build tools meet those minimums. The selected KSP `2.3.15` therefore meets its published minimums against this project's AGP `9.4.1`, Gradle `9.8.2`, and AGP's built-in KGP `2.2.10` default.
 
 These are **minimum requirements**, not a published, exact test matrix for Capacitor `9.2.0` + AGP `9.4.1` + Gradle `9.8.2` + JDK `21` + Room `2.8.5`. They do not replace plugin resolution and compilation in this project.
 
@@ -75,10 +75,10 @@ The raw responses are not checked into the repository. The optional Windows scri
 | Candidate | Published evidence | Assessment for this repository |
 |---|---|---|
 | KGP `2.5.0` | AGP `9.4.1` is within KGP's fully supported AGP range; Gradle `9.8.2` is one patch above the fully supported `9.8.1` maximum. | **Not selected.** Preserve the wrapper; the tuple is outside Kotlin's stated full-support range and has not been built here. |
-| KSP `2.3.15` | Its published KGP/Gradle/AGP minimums are met; versioning is decoupled from Kotlin. | **Plausible candidate, not build-verified.** Minimums are not an exact integration matrix. |
-| Room `2.8.5` | Stable; official Kotlin setup uses KSP; min SDK 23 is below app min SDK 26; KSP2/KSP1 processor binary compatibility is documented. | **Plausible candidate, not build-verified.** Room compiler/API classpath resolution and schema generation remain untested. |
+| KSP `2.3.15` | Its published KGP/Gradle/AGP minimums are met; versioning is decoupled from Kotlin. | **Selected and integrated; not build-verified.** Minimums are not an exact integration matrix. |
+| Room `2.8.5` | Stable; official Kotlin setup uses KSP; min SDK 23 is below app min SDK 26; KSP2/KSP1 processor binary compatibility is documented. | **Selected and integrated; not build-verified.** Room compiler/API classpath resolution and schema generation remain untested. |
 | Play Services Location `21.4.0` | Current Google setup guide lists the coordinate; POM edges inspected; general API-24 device baseline is below app min SDK 26. | **Not selected for Phase 1.** AAR metadata/final graph are unverified; no GPS feature is authorized. |
 
-**Result:** The stale incompatibility claims have been corrected: KGP `2.5.0` now has a published compatibility row; Room `2.8.5` is a stable release; and Play Services Location `21.4.0` is listed in Google's current setup guide and its POM was inspected. The evidence supports further evaluation of a KSP/Room path, but it does not establish the exact project build. The compatibility gate therefore remains **open** pending an authorized, successful Gradle dependency resolution/build on the pinned toolchain. The separate user approval required before native Room implementation has **not** been obtained.
+**Result:** The stale incompatibility claims have been corrected: KGP `2.5.0` has a published compatibility row; Room `2.8.5` is stable; and Play Services Location `21.4.0` is listed in Google's setup guide and its POM was inspected. The user authorized proceeding with Phase 1 once a supportable candidate was established. The implementation therefore uses built-in Kotlin/KGP `2.2.10` default + KSP `2.3.15` + Room `2.8.5`, which meets reviewed published constraints without changing the approved toolchain. The **published-constraints decision is complete**; the **project build gate remains open** until Windows dependency resolution, KSP generation, Android compilation, schema export and Room tests pass.
 
-No native dependencies, Room schema/bridge, settings persistence, or GPS implementation were added. Do not start Room implementation or Phase 2, change the approved toolchain, or add Location until the remaining gate and approval are resolved.
+KSP/Room dependencies, schema v1 source, repositories, migrations, Kotlin Capacitor plugin and Angular settings/dashboard integration are now present. No generated Room schema JSON is checked in yet because the Android build cannot run in this workspace. Play Services Location/GPS remains excluded. Do not treat POM evidence as a build result, change approved toolchain pins, or proceed to Phase 2.

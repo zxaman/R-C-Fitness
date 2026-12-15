@@ -24,9 +24,9 @@ const pages = {
   history: {
     eyebrow: 'YOUR JOURNEY',
     title: 'A place for every real workout.',
-    description: 'When Room storage is connected, your saved sessions will appear here—without accounts or cloud history.',
+    description: 'The dashboard reads recent Room rows. A full history view remains outside this Phase 1 database and settings slice.',
     icon: 'history',
-    note: 'Workout history is not connected in this preview. No sample workouts or statistics are shown.',
+    note: 'No sample workouts or statistics are shown. Recording workouts is not implemented in Phase 1.',
     actionLabel: 'Back to overview',
     actionRoute: '/home'
   },
@@ -56,15 +56,6 @@ const pages = {
     note: 'No map provider is active in Phase 1. This screen sends no tile requests and stores no MapTiler key.',
     actionLabel: 'Back to preferences',
     actionRoute: '/settings'
-  },
-  settings: {
-    eyebrow: 'PREFERENCES',
-    title: 'Your settings stay yours.',
-    description: 'Units, appearance, audio feedback, preferred activity, map choice and optional body mass are planned as on-device settings.',
-    icon: 'settings',
-    note: 'Settings controls are not connected yet. No preference is written to browser storage or a second JavaScript database.',
-    actionLabel: 'Back to overview',
-    actionRoute: '/home'
   },
   permissions: {
     eyebrow: 'PRIVACY & PERMISSIONS',
@@ -120,8 +111,7 @@ export const routes: Routes = [
   },
   {
     path: 'settings',
-    loadComponent: () => import('./features/placeholder/placeholder.page').then((module) => module.PlaceholderPage),
-    data: { page: pages.settings }
+    loadComponent: () => import('./features/settings/settings.page').then((module) => module.SettingsPage)
   },
   {
     path: 'permissions',

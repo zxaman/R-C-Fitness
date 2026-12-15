@@ -1,0 +1,130 @@
+<section class="settings-page page-shell" aria-labelledby="settings-title">
+  <header class="settings-heading">
+    <div>
+      <p class="eyebrow">PREFERENCES</p>
+      <h1 id="settings-title">Your settings stay yours.</h1>
+      <p>Choose how this device presents your preferences. Saved choices live in the native Room database.</p>
+    </div>
+    <a class="text-link" routerLink="/home"><app-icon name="arrow" /> Back to overview</a>
+  </header>
+
+  @let current = state();
+  @switch (current.status) {
+    @case ('loading') {
+      <div class="settings-status" role="status" aria-live="polite">
+        <span class="loading-indicator"></span>
+        <p>Reading preferences from local storage…</p>
+      </div>
+    }
+    @case ('unavailable') {
+      <div class="settings-status settings-status-warning" role="status" aria-live="polite">
+        <span class="status-icon"><app-icon name="database" /></span>
+        <div>
+          <h2>Android storage isn't available here.</h2>
+          <p>Preferences are saved through Room on Android. This browser preview has no native database, and it will not create a second copy in browser storage.</p>
+        </div>
+        <button class="button button-secondary" type="button" (click)="loadSettings()">Check again</button>
+      </div>
+    }
+    @case ('error') {
+      <div class="settings-status settings-status-warning" role="alert">
+        <span class="status-icon"><app-icon name="database" /></span>
+        <div>
+          <h2>Preferences couldn't be read.</h2>
+          <p>No preference was changed. Check local storage again before trying to save.</p>
+        </div>
+        <button class="button button-secondary" type="button" (click)="loadSettings()">Retry</button>
+      </div>
+    }
+    @case ('available') {
+      @let preferences = draft();
+      @if (preferences) {
+        <div class="settings-layout">
+          <section class="settings-card" aria-labelledby="movement-heading">
+            <div class="card-heading">
+              <span class="card-icon"><app-icon name="route" /></span>
+              <div><p class="eyebrow">MOVEMENT</p><h2 id="movement-heading">Units &amp; activity</h2></div>
+            </div>
+            <div class="settings-fields">
+              <label class="field-row">
+                <span><strong>Distance</strong><small>Used for future workout summaries</small></span>
+                <select [value]="preferences.distanceUnit" (change)="setDistanceUnit($any($event.target).value)">
+                  <option value="kilometers">Kilometers</option>
+                  <option value="miles">Miles</option>
+                </select>
+              </label>
+              <label class="field-row">
+                <span><strong>Speed</strong><small>Preferred speed display</small></span>
+                <select [value]="preferences.speedUnit" (change)="setSpeedUnit($any($event.target).value)">
+                  <option value="kilometers-per-hour">Kilometres per hour</option>
+                  <option value="miles-per-hour">Miles per hour</option>
+                </select>
+              </label>
+              <label class="field-row">
+                <span><strong>Default activity</strong><small>Your preferred starting choice</small></span>
+                <select [value]="preferences.defaultActivity" (change)="setDefaultActivity($any($event.target).value)">
+                  <option value="running">Running</option>
+                  <option value="walking">Walking</option>
+                  <option value="cycling">Cycling</option>
+                </select>
+              </label>
+              <label class="field-row field-row-toggle">
+                <span><strong>Audio feedback</strong><small>Preference only; no playback starts in Phase 1</small></span>
+                <input type="checkbox" [checked]="preferences.audioFeedbackEnabled" (change)="setAudioFeedback($event)" />
+              </label>
+            </div>
+          </section>
+
+          <section class="settings-card" aria-labelledby="appearance-heading">
+            <div class="card-heading">
+              <span class="card-icon"><app-icon name="spark" /></span>
+              <div><p class="eyebrow">PERSONALIZE</p><h2 id="appearance-heading">Appearance &amp; maps</h2></div>
+            </div>
+            <div class="settings-fields">
+              <label class="field-row">
+                <span><strong>Theme</strong><small>Applied after saving and used on this device</small></span>
+                <select [value]="preferences.theme" (change)="setTheme($any($event.target).value)">
+                  <option value="system">Use device setting</option>
+                  <option value="light">Light</option>
+                  <option value="dark">Dark</option>
+                </select>
+              </label>
+              <label class="field-row">
+                <span><strong>Map preference</strong><small>Stored only; maps are not active in Phase 1</small></span>
+                <select [value]="preferences.mapProvider" (change)="setMapProvider($any($event.target).value)">
+                  <option value="osm">OpenStreetMap</option>
+                  <option value="maptiler">MapTiler</option>
+                </select>
+              </label>
+              <div class="field-row field-row-input">
+                <label for="body-mass"><strong>Body mass</strong><small>Optional; stored on this device only</small></label>
+                <div class="input-with-unit">
+                  <input id="body-mass" type="number" min="1" max="500" step="0.1" inputmode="decimal"
+                    [value]="bodyMassValue()" [attr.aria-invalid]="bodyMassError() ? 'true' : null"
+                    aria-describedby="body-mass-help body-mass-error" (input)="setBodyMass($any($event.target).value)" />
+                  <span>kg</span>
+                </div>
+                <small id="body-mass-help" class="field-help">Leave blank if you prefer not to provide it.</small>
+                @if (bodyMassError(); as message) {
+                  <small id="body-mass-error" class="field-error" role="alert">{{ message }}</small>
+                }
+              </div>
+            </div>
+          </section>
+
+          <footer class="settings-footer">
+            <p class="privacy-note"><app-icon name="shield" /> Preferences are stored on this device. Changing the map preference does not request tiles or location.</p>
+            <div class="save-actions">
+              @if (saveState() === 'saved') { <p class="save-message" role="status">Saved to Room on this device.</p> }
+              @if (saveState() === 'error') { <p class="save-message save-message-error" role="alert">Preferences were not saved. Your edits are still here; try again.</p> }
+              <button class="button button-primary" type="button" [disabled]="saveState() === 'saving' || !!bodyMassError()" (click)="saveSettings()">
+                {{ saveState() === 'saving' ? 'Saving…' : 'Save preferences' }}
+                <app-icon name="arrow" />
+              </button>
+            </div>
+          </footer>
+        </div>
+      }
+    }
+  }
+</section>
