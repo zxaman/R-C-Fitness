@@ -9,6 +9,8 @@ import com.rcfitness.app.data.entities.WorkoutEntity
 import com.rcfitness.app.data.entities.WorkoutLocationEntity
 import com.rcfitness.app.data.entities.WorkoutSegmentEntity
 import com.rcfitness.app.data.model.ActivityType
+import com.rcfitness.app.data.model.MapProvider
+import com.rcfitness.app.data.model.NativeAppSettings
 import com.rcfitness.app.data.model.ThemePreference
 import com.rcfitness.app.data.model.WorkoutStatus
 import com.rcfitness.app.data.repository.SettingsRepository
@@ -73,6 +75,68 @@ class FitnessDatabaseInstrumentedTest {
         assertEquals(ThemePreference.DARK, saved.theme)
         assertEquals(68.5, saved.bodyMassKg!!, 0.0)
         assertEquals(saved, settings.getOrCreateDefaults())
+    }
+
+    @Test
+    fun workoutUpdatesPersistByIdWithoutCreatingDuplicateRows() {
+        val original = workout(id = "update-persisted", startTime = 15_000L)
+        workouts.save(original)
+
+        val updated = original.copy(
+            distanceMeters = 1_250.0,
+            averageSpeed = 12.5,
+            status = WorkoutStatus.COMPLETED,
+            updatedAt = original.updatedAt + 5_000L
+        )
+        workouts.save(updated)
+
+        assertEquals(updated, workouts.getById(original.id))
+        assertEquals(1, database.workoutDao().count())
+    }
+
+    @Test
+    fun settingsSurviveReopeningThePersistentRoomDatabase() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val databaseName = "fitness-settings-reopen-instrumented-test.db"
+        context.deleteDatabase(databaseName)
+
+        try {
+            val firstDatabase = FitnessDatabase.configureBuilder(
+                Room.databaseBuilder(context, FitnessDatabase::class.java, databaseName)
+            )
+                .allowMainThreadQueries()
+                .build()
+            val savedSettings: NativeAppSettings
+            try {
+                val repository = SettingsRepository(firstDatabase, currentTimeMillis = { 1_800_000_456_789L })
+                savedSettings = repository.save(
+                    NativeAppSettings.defaults(1_800_000_000_000L).copy(
+                        theme = ThemePreference.DARK,
+                        mapProvider = MapProvider.MAPTILER,
+                        mapStyleId = "outdoors-v2",
+                        bodyMassKg = 68.5
+                    )
+                )
+            } finally {
+                firstDatabase.close()
+            }
+
+            val reopenedDatabase = FitnessDatabase.configureBuilder(
+                Room.databaseBuilder(context, FitnessDatabase::class.java, databaseName)
+            )
+                .allowMainThreadQueries()
+                .build()
+            try {
+                assertEquals(
+                    savedSettings,
+                    SettingsRepository(reopenedDatabase).getOrCreateDefaults()
+                )
+            } finally {
+                reopenedDatabase.close()
+            }
+        } finally {
+            context.deleteDatabase(databaseName)
+        }
     }
 
     @Test

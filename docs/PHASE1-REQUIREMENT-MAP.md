@@ -1,49 +1,101 @@
-# Phase 1 requirement-to-location checklist
+# Phase 1 requirement-to-location checklist and acceptance audit
 
 **Updated:** 2026-12-13
-**Current status:** The user-authorized Phase 1 Room/KSP candidate is selected and implemented against published compatibility constraints. Exact Android dependency resolution, KSP code generation, the generated schema JSON, Android compilation and native tests are still pending Windows/JDK 21/SDK 37 verification. See [Architecture §9](ARCHITECTURE.md#9-dependency-and-android-compatibility-list) and the [native compatibility investigation](NATIVE-COMPATIBILITY-INVESTIGATION.md).
+**Branch under audit:** `arena/bc02fb74-r-c-fitness`
+**Status:** Phase 1 acceptance is **not complete**. The Room v1 export is now present in the current tree from main commit `74ec845`; Windows Android build/unit/connected execution and native smoke tests remain unverified.
+**Scope:** Phase 1 only. No GPS collection, tracking UI, foreground service, maps, or Phase 2 work is included.
 
-| Requirement | Implementation / specification | Status |
+## Evidence and provenance
+
+- **Current Arena web checks:** Node `24.15.0` / npm `12.0.2`. `npm ci` passed; `npm test` passed **16 tests across 5 specs** (app, database service, settings service, dashboard and settings page); `npm run build` passed at 536.77 kB raw / 145.54 kB estimated initial transfer; `tsc --noEmit -p tsconfig.app.json` passed. The new settings-service spec verifies loading/saving through the service boundary and applying only a successfully persisted theme. These are web/unit checks, not native Capacitor/Room runtime checks.
+- **Earlier Arena SQLite check:** Host-side Python `sqlite3` executed the migration DDL/indexes and integrity triggers, rejected invalid coordinates, accepted boundary coordinates, restored triggers and preserved rows. This is not Room/KSP schema validation or Android execution.
+- **Archived Windows connected report:** The current `phase1-test-reports.zip` comes from main commit `74ec845` and contains Gradle HTML/XML, `test-result.pb`, per-test logcat, device metadata, an exit-code file, and a root `1.json` schema export. `debug/TEST-CPH2185 - 10.xml` records **11 tests, 0 failures, 0 errors, 0 skipped**; `debug/test-result-exit-code.txt` is `0`. The report covers the original 9 database tests and 2 mapper tests listed below—not the tests added in this audit update.
+- **Report and schema provenance checked:** Per-test logcat paths name `D:\Projects\R-C-Fitness\android\app\build\outputs\androidTest-results\connected\debug\CPH2185 - 10\...`; `device-info.pb` records device ID `S8CAT8VK4TSS5HZ5` and OPPO/`CPH2185` metadata (including `29` and ARM ABIs). The HTML footer identifies Gradle `9.8.2`. XML time is `2026-12-15T05:50:15` with no timezone marker; report ZIP entries show about 11:20 on 15-Dec, while the archived `1.json` entry is at 11:06:40. The committed `android/app/schemas/com.rcfitness.app.data.FitnessDatabase/1.json`, added on main in commit `74ec845` (2026-12-15 11:40:10 +0530), is byte-identical to that archive entry; its identity hash is `83e5b50516c5100a94c591aa73e42f35`. The times are consistent with the report chronology, but the artifact does not state the XML timezone or authenticate the Windows clock/operator/tested Git SHA. The observed Arena clock and earlier audit commits were also on 15-Dec, while session-level date metadata is 13-Dec. Preserve fresh build/test outputs and source/toolchain versions for release provenance; Arena did not regenerate the schema or run Android Gradle.
+- **Windows task summaries without artifacts:** The user reports `:app:assembleDebug` and `:app:testDebugUnitTest` as successful. The ZIP has no build log/APK or unit-test report. The checkout before this update had no `android/app/src/test` source, so the earlier unit task may have been `NO-SOURCE`; its actual Gradle outcome cannot be determined from the ZIP.
+- **Current unit-test sources:** This update adds 6 JVM unit test methods in `android/app/src/test`. Source inspection shows the task now has test source files; whether Gradle compiles and executes them remains unverified.
+- **KSP schema:** `android/app/schemas/com.rcfitness.app.data.FitnessDatabase/1.json` is present in the current tree from main commit `74ec845` and byte-identical to the updated archive's root `1.json`; identity hash `83e5b50516c5100a94c591aa73e42f35`. This is the checked-in export artifact, not a local KSP run. Arena has no Java/JDK, Android SDK or `adb`; `./gradlew :app:testDebugUnitTest` stops before Gradle starts with `JAVA_HOME is not set and no 'java' command could be found`.
+
+## Requirement status
+
+| Requirement | Implementation / evidence | Audit status |
 |---|---|---|
-| Preserve the pinned web and Capacitor stack | `package.json`, `package-lock.json`, `.nvmrc`, `.npmrc`, `capacitor.config.ts`, `android/gradle/wrapper/gradle-wrapper.properties`, `android/build.gradle`, `android/app/build.gradle`, `android/variables.gradle` | **Implemented.** Existing Capacitor `9.2.0` / AGP `9.4.1` / Gradle `9.8.2` / JDK target `21` / SDK `37` / min SDK `26` are unchanged. KSP/Room dependencies were added. Web build/tests and `cap sync` pass; Android compile is unverified. |
-| Establish the Kotlin/KSP/Room path from official docs and POMs | [Architecture §9](ARCHITECTURE.md#9-dependency-and-android-compatibility-list), [native investigation](NATIVE-COMPATIBILITY-INVESTIGATION.md), [compatibility report](NATIVE-DEPENDENCY-COMPATIBILITY-REPORT.md), official Maven POMs listed in the investigation | **Selected and integrated; published constraints met.** AGP built-in Kotlin (KGP `2.2.10` default) + KSP `2.3.15` + Room `2.8.5`; KGP `2.5.0` and Play Services Location are not selected. Exact resolution and code generation still require a Windows build. |
-| Implement Room schema v1, constraints, indexes, cascades, export and migrations | `android/app/src/main/java/com/rcfitness/app/data/` (database, converters, entities, DAOs, integrity triggers, migration and repositories); schema export configured in `android/app/build.gradle`; `android/app/schemas/README.md`; full field specification in [Architecture §7](ARCHITECTURE.md#7-initial-sqlite-schema-room-version-1) | **Source implemented.** Version 1 includes workouts, workout locations, workout segments and singleton settings. Foreign keys cascade, repositories validate values, an additive/idempotent bootstrap migration is registered, and destructive fallback is disabled. **Generated Room schema JSON is still outstanding** because KSP could not be run here; generate/review/commit it on Windows. No prior production schema existed to migrate. |
-| Keep SQL/transactions inside native repositories | `android/app/src/main/java/com/rcfitness/app/data/repository/`; no SQL in Angular | **Implemented in source.** Workout/settings/location/segment repository methods use DAO operations; parent/segment creation is transactional. |
-| Implement a typed Capacitor-to-Room bridge and register it | `android/app/src/main/java/com/rcfitness/app/plugins/WorkoutDatabasePlugin.kt`, `DatabaseJsonMapper.kt`, `android/app/src/main/java/com/rcfitness/app/MainActivity.java`; TypeScript contract in `src/app/core/native/workout-database.plugin.ts` | **Implemented in source.** Bridge methods are `getRecentWorkouts`, `getSettings` and `saveSettings`; Android database work is dispatched off the UI thread. Plugin registration is explicit. No workout-tracking/location-start API is exposed. Runtime remains unverified until Android build/device tests. |
-| Keep dashboard states honest | `src/app/core/services/workout-database.service.ts`, `src/app/features/dashboard/dashboard.page.ts`, `.html`, `.scss`, `src/app/features/dashboard/dashboard.page.spec.ts` | **Implemented and web-tested.** Loading, native unavailable, query error, successful empty and populated rows are distinct. No fake workout rows are created by the application. |
-| Persist and edit settings through Room | `src/app/core/services/settings.service.ts`, `src/app/features/settings/settings.page.*`, `src/app/core/models/app-settings.ts`, native `SettingsRepository` and plugin | **Implemented in source.** Unit/speed/theme/audio/default-activity/map-provider/body-mass settings are read/written through Room only. Browser preview does not fall back to `localStorage`. Theme is applied after native settings load; map preference causes no tile request. |
-| Test Angular service, dashboard and settings | `src/app/core/services/workout-database.service.spec.ts`, `src/app/features/dashboard/dashboard.page.spec.ts`, `src/app/features/settings/settings.page.spec.ts`, `src/app/app.spec.ts` | **Passed:** 13 Angular tests across four specs. Includes native-unavailable/error/empty states, plugin boundary, dashboard rows and settings persistence/error validation. |
-| Test Room, migration, transaction, cascade and bridge serialization | `android/app/src/androidTest/java/com/rcfitness/app/data/FitnessDatabaseInstrumentedTest.kt`, `android/app/src/androidTest/java/com/rcfitness/app/plugins/DatabaseJsonMapperInstrumentedTest.kt` | **Authored, not run.** Tests cover query sorting/limit, settings, direct-DAO rejection of invalid latitude/longitude, all four valid coordinate boundaries, trigger creation/restoration on fresh/opened/migrated databases, cascade deletes, rollback, migration data preservation and bridge JSON mapping. Run with an emulator/device after Windows Gradle build. |
-| Verify web install/build/type-check and Capacitor sync | `README.md` verification record | **Passed in Arena:** Node `24.15.0`, npm `12.0.2`, `npm ci`, `npm run build`, `npm test` (13 passed), `tsc --noEmit -p tsconfig.app.json`, and `npm run cap:sync`. |
-| Verify Android build, schema export and native behavior | Windows commands below | **Outstanding.** Arena has no Java/JDK, Android SDK or `adb`; no Gradle resolution, KSP generation, `assembleDebug`, Room instrumentation or native offline empty-state test has run. |
-| Keep Phase 2 and excluded behavior out | `src/app/`, `android/app/src/main/`, [Architecture](ARCHITECTURE.md), [README](../README.md) | **Scope preserved.** No GPS collection, location permission prompts, timers, distance/speed/pace/calorie calculations, foreground/background services, maps, tiles, fake workouts, login/backend, second JS-owned workout DB or Phase 2 behavior. Map-provider selection is only a local setting. |
+| Preserve pinned web and Capacitor stack | `package.json`, lockfile, Capacitor and Android Gradle files | **Implemented.** Pins remain Capacitor `9.2.0` / AGP `9.4.1` / Gradle `9.8.2` / JDK target `21` / SDK `37` / min SDK `26`. Current Arena web checks passed above. Windows Android build is user-reported but has no archived build artifact. |
+| Kotlin/KSP/Room compatibility | [Architecture §9](ARCHITECTURE.md#9-dependency-and-android-compatibility-list), [compatibility report](NATIVE-DEPENDENCY-COMPATIBILITY-REPORT.md) | **Selected against published constraints; exact project resolution unverified.** No Gradle dependency/build output was supplied, and Arena cannot start Gradle without Java. |
+| Room schema v1, constraints, indexes, cascades and migrations | `android/app/src/main/java/com/rcfitness/app/data/`, Gradle KSP setup and `android/app/schemas/README.md` | **Source implemented; v1 export artifact present.** The committed `android/app/schemas/com.rcfitness.app.data.FitnessDatabase/1.json` from main commit `74ec845` matches the updated archive's root `1.json` and has identity hash `83e5b50516c5100a94c591aa73e42f35`. KSP is configured and the schema directory is included in test assets; Arena did not regenerate the artifact or verify Android code generation. |
+| Database creation and trigger lifecycle | `FitnessDatabase.configureBuilder`, `FitnessDatabase.getInstance`, `DatabaseIntegrity`, `DatabaseMigrations.kt` | **Original cases report-backed:** fresh database trigger install and same-version reopen trigger restoration both passed. The reopen case is not a version upgrade. The new persistent settings reopen test is authored but unrun. |
+| CRUD, constraints and cascades | Repositories and `FitnessDatabaseInstrumentedTest.kt` | **Partially verified.** Archived tests pass inserts/reads, settings update, parent/segment transaction rollback, cascade deletion, repository validation and direct-DAO latitude/longitude checks including ±90/±180 boundaries. A new workout `@Upsert` update/readback/count assertion is authored but unrun. |
+| Room migration safety | `MIGRATION_0_1`, archived direct migration test, `FitnessDatabaseMigrationInstrumentedTest.kt` | The archived test directly invokes `MIGRATION_0_1.migrate`; it is **not** a Room upgrade test. New coverage has two parts: a v1 export/production-open validation, and a `MigrationTestHelper.runMigrationsAndValidate` case that starts from a synthetic unversioned pre-Room fixture and runs Room's registered 0→1 migration while validating against exported v1. This is a genuine Room-managed bootstrap upgrade, not direct migration invocation. No historical Room v0 schema was exported or shipped, so the synthetic fixture does not attest to a previously released Room-to-Room schema transition. Both new tests remain unrun; the required v1 schema export is now present. |
+| Capacitor registration and plugin invocation | `MainActivity.java`, `WorkoutDatabasePlugin.kt`, `WorkoutDatabasePluginIntegrationInstrumentedTest.kt` | Source registration is present. A new Android test launches `MainActivity`, verifies the `WorkoutDatabase` `PluginHandle` and exact exposed method set, invokes `saveSettings`, `getSettings`, and `getRecentWorkouts` through `Bridge.callPluginMethod`, and uses an isolated in-memory Room database. **Authored, not executed.** |
+| Angular dashboard/settings integration | Dashboard/settings pages, services and `*.spec.ts` | **Web-tested.** 16 Angular tests pass across five specs, including dashboard states, typed database service boundary, settings page editing, and new `SettingsService` load/save/theme behavior. No supplied Windows report exercises the Angular WebView screens. |
+| Native settings persistence | `FitnessDatabaseInstrumentedTest.kt` and plugin integration test | A test that saves settings, closes a file-backed Room database, reopens it and checks the row is authored; the bridge test also saves then rereads settings through the registered plugin. Both are **unrun** until the Windows connected suite executes. Full Android UI/process-restart persistence remains unverified. |
+| Phase 2 exclusion | `src/app/`, `android/app/src/main/`, [Architecture](ARCHITECTURE.md), [README](../README.md) | **Preserved.** No GPS collection, tracking, foreground service, timer, calculations, maps/tiles, fake workouts, login/backend or Phase 2 feature was added. |
 
-## Windows PowerShell verification commands
+## Archived Windows connected tests — verified results
 
-From the repository root with Node `24.15.0` and npm `12.0.2` on `PATH`; install JDK 21, Android SDK Platform 37 and SDK Build Tools 36.0.0 through Android Studio:
+Evidence files: `phase1-test-reports.zip`, `debug/TEST-CPH2185 - 10.xml`, `debug/index.html`, class/package HTML reports, per-test logcat, `test-result.pb`, `device-info.pb`, and `debug/test-result-exit-code.txt`. These archived results predate the new tests below.
 
-```powershell
-node --version  # v24.15.0
-npm --version   # 12.0.2
-npm ci
-npm run build
-npm test
-npx cap sync android
+### `FitnessDatabaseInstrumentedTest` — 9/9 passed in the archive
 
-$SdkPath = if ($env:ANDROID_HOME) { $env:ANDROID_HOME } elseif ($env:ANDROID_SDK_ROOT) { $env:ANDROID_SDK_ROOT } else { throw 'Set ANDROID_HOME or ANDROID_SDK_ROOT to the Windows Android SDK location.' }
-$env:ANDROID_HOME = $SdkPath
-$env:ANDROID_SDK_ROOT = $SdkPath
-java -version  # Must report JDK 21.
+| Test | Coverage indicated by test | Archived result |
+|---|---|---|
+| `defaultSettingsAreCreatedOnceAndUpdatesPersistInRoom` | Default settings and update/readback in in-memory Room | **PASS** |
+| `deletingWorkoutCascadesToLocationAndSegmentRows` | Workout deletion cascades to locations and segments | **PASS** |
+| `failedParentAndSegmentWriteRollsBackBothChanges` | Transaction rollback on segment insert failure | **PASS** |
+| `bootstrapMigrationPreservesRowsAndRestoresLocationTriggers` | Direct migration invocation preserves row/restores triggers | **PASS**, but not a Room migration-helper test |
+| `freshDatabaseInstallsLocationIntegrityTriggers` | Fresh DB has location insert/update triggers | **PASS** |
+| `repositoryRejectsInvalidValuesBeforeTheyReachRoom` | Repository validation | **PASS** |
+| `databaseTriggersRejectInvalidCoordinatesAndAcceptValidBoundariesThroughDao` | Direct DAO rejects out-of-range latitude/longitude and accepts all four ±90/±180 corners | **PASS** |
+| `recentWorkoutsAreSortedAndLimitedByNativeQuery` | Native query ordering and limit | **PASS** |
+| `openingExistingDatabaseRestoresTriggersWithoutDroppingWorkoutRows` | Same-version reopen restores triggers and preserves workout | **PASS**, not a version upgrade |
 
-Push-Location .\android
-.\gradlew.bat --version
-.\gradlew.bat :app:dependencies
-.\gradlew.bat :app:assembleDebug
-Test-Path .\app\schemas\com.rcfitness.app.data.FitnessDatabase\1.json
-.\gradlew.bat :app:connectedDebugAndroidTest
-Pop-Location
-```
+### `DatabaseJsonMapperInstrumentedTest` — 2/2 passed in the archive
 
-The Room schema JSON is generated by KSP during the Android build. Inspect it and commit the actual processor output; do not manually create an identity hash. The connected instrumentation task requires an authorized running emulator/device. A successful `assembleDebug` alone does not prove Room migration/runtime behavior; require passing instrumentation tests as well.
+| Test | Coverage indicated by test | Archived result |
+|---|---|---|
+| `unsupportedEnumValuesAreRejectedAtTheNativeBridge` | Reject unsupported enum wire value | **PASS** |
+| `settingsJsonRoundTripsEveryPersistedPreferenceAndNullableValue` | Persisted settings/nullable fields JSON round-trip | **PASS** |
 
-**Current limitation:** Angular verification and Capacitor sync passed. Android dependency resolution, KSP generation, schema export, compilation, instrumentation and physical-device checks did not run here. The feature code and tests are present, but native verification remains a required Windows follow-up. Phase 1 is complete in source only; no Phase 2 work is authorized or included.
+## Tests added in this update — source coverage only, not yet run
+
+### Connected Android tests (current source: 16 methods total)
+
+The prior 11 test methods above remain. Five additions are not present in the archive and have **no execution result yet**:
+
+| Test | Intended coverage | Result |
+|---|---|---|
+| `workoutUpdatesPersistByIdWithoutCreatingDuplicateRows` | Workout update via repository `@Upsert`, readback and row count | **NOT RUN** |
+| `settingsSurviveReopeningThePersistentRoomDatabase` | Settings remain stored after closing and reopening a file-backed DB | **NOT RUN** |
+| `exportedVersionOneSchemaIsValidatedAndCanBeOpenedByProductionRoom` (`FitnessDatabaseMigrationInstrumentedTest`) | `MigrationTestHelper` creates/validates generated v1 export; production Room opens it, preserves a row and restores triggers | **NOT RUN; requires generated v1 JSON. Schema validation only.** |
+| `migrationTestHelperRunsRoomBootstrapMigrationFromUnversionedLegacyFixture` | `MigrationTestHelper.runMigrationsAndValidate` runs registered `MIGRATION_0_1` from a synthetic unversioned legacy fixture, checks row preservation/triggers and validates exported v1 | **NOT RUN; requires generated v1 JSON. No historical Room v0 schema exists; this does not claim a previously shipped Room upgrade.** |
+| `mainActivityRegistersPluginAndBridgeCallsPersistSettingsAndReturnRecentRows` | MainActivity registration, exposed method set, bridge invocation, Room-backed settings round-trip and empty query | **NOT RUN** |
+
+The current suite is expected to report 16 connected tests after a successful Windows run. That is a source-derived expected count, not a test result.
+
+### JVM unit tests (6 methods; task not executed)
+
+- `WorkoutRepositoryValidationTest`: `acceptsAConsistentWorkoutRecord`, `rejectsNegativeAndNonFiniteMeasurements`, `rejectsInconsistentWorkoutTimesAndDurations`, `rejectsMismatchedSegmentEndMarkers`.
+- `DatabaseConvertersTest`: `everyPersistedEnumRoundTripsItsStableWireValue`, `unsupportedStoredEnumValuesFailInsteadOfSilentlyDefaulting`.
+
+Before this update there were no files under `android/app/src/test`. These tests give `testDebugUnitTest` source inputs, but the Gradle task must run on Windows to prove compilation and execution. The earlier user-reported task success is not an artifact-backed result and may have been `NO-SOURCE` at that time.
+
+## Verification in this turn
+
+- `npm ci` with pinned Node `24.15.0` / npm `12.0.2` — **passed**.
+- `npm test` — **passed**, 16 tests across 5 specs.
+- `npm run build` — **passed**, 536.77 kB raw / 145.54 kB estimated initial transfer.
+- `tsc --noEmit -p tsconfig.app.json` — **passed**.
+- Tree-sitter Kotlin syntax parse — **passed**, 26 Android Kotlin source/test files, 0 parse errors. This is not Kotlin compilation.
+- `./gradlew :app:testDebugUnitTest` — **could not start**: `JAVA_HOME` unset and no `java` executable. No Android test/build task was executed in Arena.
+
+## Remaining Windows acceptance gates
+
+- [ ] Use JDK 21 and Android SDK Platform 37 / Build Tools 36.0.0; run Gradle dependency resolution and `:app:assembleDebug` with logs/APK retained.
+- [ ] Run `:app:testDebugUnitTest`; confirm the six authored unit tests compile and pass (not `NO-SOURCE`). Archive the unit XML/HTML report.
+- [ ] Run `:app:connectedDebugAndroidTest` with an emulator/device using the committed v1 export; confirm all five new tests and existing cases pass, and retain fresh XML/HTML/logcat/exit-code artifacts.
+- [x] Room v1 export artifact is present at `android/app/schemas/com.rcfitness.app.data.FitnessDatabase/1.json`, added in main commit `74ec845`, with identity hash `83e5b50516c5100a94c591aa73e42f35`; it matches the updated archive's root `1.json` byte-for-byte. Arena did not regenerate it, so processor/build provenance is not independently reproduced here.
+- [ ] Run both `MigrationTestHelper` tests using the committed v1 export: schema/production-open validation and the Room-managed 0→1 bootstrap migration from the synthetic unversioned fixture. The latter calls `runMigrationsAndValidate(..., MIGRATION_0_1)` and validates against exported v1; it does not claim to cover a previously shipped Room schema because no historical v0 export exists. The archived direct migration invocation remains **not** an upgrade test.
+- [ ] For any fresh Android test run, preserve Gradle/JDK/SDK versions, source commit, device/API details, command/task, local time/zone, XML/HTML/logcat/exit-code, build log and APK. Existing report/Git/container timestamps align on 15-Dec, while the session-declared date is 13-Dec; the report does not authenticate the Windows clock or tested SHA.
+- [ ] On-device smoke-test the Angular dashboard's native empty state and settings save/reload across process restart. Unit and Bridge tests do not fully substitute for WebView-to-plugin UI testing.
+- [x] Keep Phase 2 and all excluded GPS/tracking features out of scope.
+
+**Conclusion:** The original archive verifies 11 earlier connected tests; five added connected tests—including a `MigrationTestHelper`-driven Room 0→1 bootstrap from a synthetic unversioned fixture—and six JVM unit tests still require Windows execution. Current Angular tests/build/type-check pass. The Room v1 schema artifact is now present and matches the archive export, but Arena cannot regenerate it or run Gradle. No historical Room v0 export exists, so the authored bootstrap test does not claim a previously shipped Room-to-Room transition; the archived direct `MIGRATION_0_1` invocation is still not treated as an upgrade test. Phase 1 is **not marked complete**; Windows build and current test-suite gates remain open.
