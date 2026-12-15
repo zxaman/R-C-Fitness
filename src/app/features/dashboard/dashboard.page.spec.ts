@@ -33,6 +33,11 @@ describe('DashboardPage', () => {
     return fixture.nativeElement as HTMLElement;
   }
 
+  it('uses an Ionic content surface as the route scroll container', async () => {
+    const view = await render({ status: 'available', workouts: [] });
+    expect(view.querySelector('ion-content.route-content')).not.toBeNull();
+  });
+
   it('shows the genuine empty state only after a successful empty Room query', async () => {
     const view = await render({ status: 'available', workouts: [] });
     expect(view.textContent).toContain('A clean slate. Your story starts when you do.');

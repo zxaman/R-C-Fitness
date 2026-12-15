@@ -37,6 +37,24 @@ object DatabaseIntegrity {
               OR (NEW.`calories` IS NOT NULL AND NEW.`calories` < 0)
               OR (NEW.`bodyMassKgSnapshot` IS NOT NULL AND (NEW.`bodyMassKgSnapshot` <= 0 OR NEW.`bodyMassKgSnapshot` > 500))
             BEGIN SELECT RAISE(ABORT, 'Invalid workout row'); END""",
+        """CREATE TRIGGER IF NOT EXISTS `integrity_workouts_single_active_insert`
+            BEFORE INSERT ON `workouts`
+            WHEN NEW.`status` IN ('in_progress', 'paused')
+              AND EXISTS (
+                  SELECT 1 FROM `workouts`
+                  WHERE `status` IN ('in_progress', 'paused')
+                    AND `id` != NEW.`id`
+              )
+            BEGIN SELECT RAISE(ABORT, 'Another workout is already active'); END""",
+        """CREATE TRIGGER IF NOT EXISTS `integrity_workouts_single_active_update`
+            BEFORE UPDATE ON `workouts`
+            WHEN NEW.`status` IN ('in_progress', 'paused')
+              AND EXISTS (
+                  SELECT 1 FROM `workouts`
+                  WHERE `status` IN ('in_progress', 'paused')
+                    AND `id` != NEW.`id`
+              )
+            BEGIN SELECT RAISE(ABORT, 'Another workout is already active'); END""",
         """CREATE TRIGGER IF NOT EXISTS `integrity_locations_insert`
             BEFORE INSERT ON `workout_locations`
             WHEN NEW.`sequenceNumber` < 0

@@ -6,6 +6,19 @@ import com.rcfitness.app.data.entities.WorkoutLocationEntity
 /** Validates point rows before writing them; it does not acquire location. */
 class WorkoutLocationRepository(private val locations: WorkoutLocationDao) {
     fun insert(location: WorkoutLocationEntity): Long {
+        validateLocation(location)
+        return locations.insert(location)
+    }
+
+    /** Allocates and inserts the next sequence through a transactional Room DAO operation. */
+    fun insertNext(location: WorkoutLocationEntity): WorkoutLocationEntity {
+        require(location.id == 0L) { "A new location point must receive a database id." }
+        val unsequencedLocation = location.copy(sequenceNumber = 0)
+        validateLocation(unsequencedLocation)
+        return locations.insertWithNextSequence(unsequencedLocation)
+    }
+
+    private fun validateLocation(location: WorkoutLocationEntity) {
         require(location.workoutId.isNotBlank()) { "Workout id is required for a location." }
         require(location.sequenceNumber >= 0) { "Location sequence must be non-negative." }
         require(location.latitude.isFinite() && location.latitude in -90.0..90.0) {
@@ -24,7 +37,6 @@ class WorkoutLocationRepository(private val locations: WorkoutLocationDao) {
             require(it.isFinite() && it >= 0.0) { "Location speed must be finite and non-negative." }
         }
         require(location.recordedAt >= 0) { "Location timestamp must be non-negative." }
-        return locations.insert(location)
     }
 
     fun getForWorkout(workoutId: String): List<WorkoutLocationEntity> {

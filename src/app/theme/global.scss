@@ -36,6 +36,11 @@ a:focus-visible {
   outline-offset: 3px;
 }
 
+.route-content {
+  --background: var(--app-background);
+  --color: var(--app-text);
+}
+
 .page-shell {
   width: min(100%, 1120px);
   margin-inline: auto;

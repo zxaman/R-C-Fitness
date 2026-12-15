@@ -1,5 +1,6 @@
 import { Component, OnInit, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
+import { IonContent } from '@ionic/angular';
 
 import type { ActivityType } from '../../core/models/activity-type';
 import type { AppSettings, DistanceUnit, SpeedUnit, ThemePreference } from '../../core/models/app-settings';
@@ -14,7 +15,7 @@ type SettingsPageState = SettingsResult | { readonly status: 'loading' };
 @Component({
   selector: 'app-settings-page',
   standalone: true,
-  imports: [RouterLink, AppIconComponent],
+  imports: [IonContent, RouterLink, AppIconComponent],
   templateUrl: './settings.page.html',
   styleUrl: './settings.page.scss'
 })

@@ -17,6 +17,9 @@ import com.rcfitness.app.data.repository.SettingsRepository
 import com.rcfitness.app.data.repository.WorkoutLocationRepository
 import com.rcfitness.app.data.repository.WorkoutRepository
 import com.rcfitness.app.data.repository.WorkoutSegmentRepository
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -92,6 +95,175 @@ class FitnessDatabaseInstrumentedTest {
 
         assertEquals(updated, workouts.getById(original.id))
         assertEquals(1, database.workoutDao().count())
+    }
+
+    @Test
+    fun activeWorkoutCanStartPauseResumeAndFinishWithTransactionalSegments() {
+        val active = activeWorkout(id = "lifecycle-workout", startTime = 100_000L)
+        val firstSegment = openSegment(
+            workoutId = active.id,
+            startedAt = active.startTime,
+            startElapsedRealtimeMs = 10_000L
+        )
+
+        assertEquals(active, workouts.startWorkout(active, firstSegment))
+        assertEquals(active, workouts.getActiveWorkout())
+        assertEquals(listOf(active), workouts.getActiveWorkouts())
+        assertEquals(1, segments.getOpenForWorkout(active.id).size)
+
+        val paused = workouts.pauseWorkout(
+            workoutId = active.id,
+            pausedAt = 110_000L,
+            endElapsedRealtimeMs = 20_000L
+        )
+        assertEquals(WorkoutStatus.PAUSED, paused.status)
+        assertEquals(10L, paused.durationSeconds)
+        assertEquals(paused, workouts.getActiveWorkout())
+        assertTrue(segments.getOpenForWorkout(active.id).isEmpty())
+        assertEquals(110_000L, segments.getForWorkout(active.id).single().endedAt)
+        assertThrows(IllegalStateException::class.java) {
+            segments.closeOpenForWorkout(active.id, endedAt = 111_000L, endElapsedRealtimeMs = 21_000L)
+        }
+
+        val resumed = workouts.resumeWorkout(
+            workoutId = active.id,
+            nextSegment = openSegment(
+                workoutId = active.id,
+                startedAt = 130_000L,
+                startElapsedRealtimeMs = 40_000L
+            )
+        )
+        assertEquals(WorkoutStatus.IN_PROGRESS, resumed.status)
+        assertEquals(2, segments.getForWorkout(active.id).size)
+        assertEquals(1, segments.getOpenForWorkout(active.id).size)
+
+        val completed = workouts.finishWorkout(
+            workoutId = active.id,
+            finishedAt = 135_000L,
+            endElapsedRealtimeMs = 45_000L
+        )
+        assertEquals(WorkoutStatus.COMPLETED, completed.status)
+        assertEquals(135_000L, completed.endTime)
+        assertEquals(15L, completed.durationSeconds)
+        assertNull(workouts.getActiveWorkout())
+        assertTrue(segments.getOpenForWorkout(active.id).isEmpty())
+        assertEquals(listOf(110_000L, 135_000L), segments.getForWorkout(active.id).map { it.endedAt })
+    }
+
+    @Test
+    fun pausedWorkoutCanFinishWithoutAnOpenElapsedSegment() {
+        val active = activeWorkout(id = "finish-paused", startTime = 150_000L)
+        workouts.startWorkout(
+            active,
+            openSegment(active.id, active.startTime, startElapsedRealtimeMs = 30_000L)
+        )
+        workouts.pauseWorkout(active.id, pausedAt = 154_000L, endElapsedRealtimeMs = 34_500L)
+
+        val completed = workouts.finishWorkout(active.id, finishedAt = 160_000L)
+
+        assertEquals(WorkoutStatus.COMPLETED, completed.status)
+        assertEquals(160_000L, completed.endTime)
+        assertEquals(4L, completed.durationSeconds)
+        assertTrue(segments.getOpenForWorkout(active.id).isEmpty())
+        assertNull(workouts.getActiveWorkout())
+    }
+
+    @Test
+    fun failedResumeRollsBackWorkoutAndSegmentChanges() {
+        val active = activeWorkout(id = "failed-resume", startTime = 200_000L)
+        workouts.startWorkout(
+            active,
+            openSegment(active.id, active.startTime, startElapsedRealtimeMs = 50_000L)
+        )
+        workouts.pauseWorkout(active.id, pausedAt = 210_000L, endElapsedRealtimeMs = 60_000L)
+
+        database.openHelper.writableDatabase.execSQL(
+            """CREATE TRIGGER `test_abort_resume_insert`
+                BEFORE INSERT ON `workouts`
+                WHEN NEW.`id` = '${active.id}' AND NEW.`status` = 'in_progress'
+                BEGIN SELECT RAISE(ABORT, 'Injected resume failure'); END"""
+        )
+        database.openHelper.writableDatabase.execSQL(
+            """CREATE TRIGGER `test_abort_resume_update`
+                BEFORE UPDATE ON `workouts`
+                WHEN NEW.`id` = '${active.id}' AND NEW.`status` = 'in_progress'
+                BEGIN SELECT RAISE(ABORT, 'Injected resume failure'); END"""
+        )
+        assertThrows(SQLiteConstraintException::class.java) {
+            workouts.resumeWorkout(
+                active.id,
+                openSegment(active.id, startedAt = 220_000L, startElapsedRealtimeMs = 70_000L)
+            )
+        }
+
+        assertEquals(WorkoutStatus.PAUSED, workouts.getById(active.id)?.status)
+        assertEquals(1, segments.getForWorkout(active.id).size)
+        assertTrue(segments.getOpenForWorkout(active.id).isEmpty())
+    }
+
+    @Test
+    fun onlyOneActiveWorkoutIsAllowedByRepositoryAndDatabaseTriggers() {
+        val first = activeWorkout(id = "active-first", startTime = 300_000L)
+        workouts.startWorkout(
+            first,
+            openSegment(first.id, first.startTime, startElapsedRealtimeMs = 80_000L)
+        )
+        val pausedFirst = workouts.pauseWorkout(
+            first.id,
+            pausedAt = 310_000L,
+            endElapsedRealtimeMs = 90_000L
+        )
+
+        val second = activeWorkout(id = "active-second", startTime = 400_000L)
+        assertThrows(IllegalStateException::class.java) {
+            workouts.startWorkout(
+                second,
+                openSegment(second.id, second.startTime, startElapsedRealtimeMs = 90_000L)
+            )
+        }
+        assertThrows(SQLiteConstraintException::class.java) {
+            // The SQLite trigger also protects writes made outside the repository.
+            database.workoutDao().upsert(second)
+        }
+        assertNull(workouts.getById(second.id))
+        assertEquals(first.id, workouts.getActiveWorkout()?.id)
+        assertEquals(WorkoutStatus.PAUSED, workouts.getActiveWorkout()?.status)
+
+        database.workoutDao().upsert(
+            pausedFirst.copy(status = WorkoutStatus.COMPLETED, endTime = pausedFirst.updatedAt)
+        )
+        database.workoutDao().upsert(second)
+        assertThrows(SQLiteConstraintException::class.java) {
+            // A direct update cannot reactivate a second workout either.
+            database.openHelper.writableDatabase.execSQL(
+                "UPDATE workouts SET status = 'in_progress' WHERE id = '${first.id}'"
+            )
+        }
+        assertEquals(second.id, workouts.getActiveWorkout()?.id)
+    }
+
+    @Test
+    fun concurrentLocationSequenceAllocationIsContiguous() {
+        val parent = workout(id = "sequence-parent", startTime = 500_000L)
+        workouts.save(parent)
+
+        val startGate = CountDownLatch(1)
+        val executor = Executors.newFixedThreadPool(4)
+        try {
+            val insertions = (0 until 12).map { index ->
+                executor.submit<Int> {
+                    startGate.await()
+                    locations.insertNext(location(parent.id, sequence = index + 100)).sequenceNumber
+                }
+            }
+            startGate.countDown()
+
+            val allocatedSequences = insertions.map { it.get(10, TimeUnit.SECONDS) }.sorted()
+            assertEquals((0 until 12).toList(), allocatedSequences)
+            assertEquals(12, locations.getForWorkout(parent.id).size)
+        } finally {
+            executor.shutdownNow()
+        }
     }
 
     @Test
@@ -332,6 +504,34 @@ class FitnessDatabaseInstrumentedTest {
         bodyMassKgSnapshot = null,
         createdAt = startTime,
         updatedAt = startTime
+    )
+
+    private fun activeWorkout(id: String, startTime: Long): WorkoutEntity =
+        workout(id = id, startTime = startTime).copy(
+            endTime = null,
+            durationSeconds = 0L,
+            movingDurationSeconds = 0L,
+            distanceMeters = 0.0,
+            averageSpeed = 0.0,
+            maximumSpeed = 0.0,
+            averagePaceSecondsPerKm = null,
+            calories = null,
+            status = WorkoutStatus.IN_PROGRESS,
+            lastHeartbeatAt = startTime,
+            updatedAt = startTime
+        )
+
+    private fun openSegment(
+        workoutId: String,
+        startedAt: Long,
+        startElapsedRealtimeMs: Long
+    ): WorkoutSegmentEntity = WorkoutSegmentEntity(
+        workoutId = workoutId,
+        startedAt = startedAt,
+        endedAt = null,
+        startElapsedRealtimeMs = startElapsedRealtimeMs,
+        endElapsedRealtimeMs = null,
+        bootCount = 1
     )
 
     private fun location(workoutId: String, sequence: Int): WorkoutLocationEntity = WorkoutLocationEntity(

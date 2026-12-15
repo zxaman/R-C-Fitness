@@ -1,21 +1,23 @@
-<section class="placeholder-page page-shell">
-  <div class="placeholder-orbit" aria-hidden="true">
-    <span class="orbit orbit-one"></span>
-    <span class="orbit orbit-two"></span>
-    <span class="orbit-core"><app-icon [name]="page.icon" /></span>
-  </div>
-  <div class="placeholder-copy">
-    <p class="eyebrow">{{ page.eyebrow }}</p>
-    <h1>{{ page.title }}</h1>
-    <p class="placeholder-description">{{ page.description }}</p>
-    <div class="placeholder-note">
-      <span class="note-icon"><app-icon name="shield" /></span>
-      <p>{{ page.note }}</p>
+<ion-content class="route-content">
+  <section class="placeholder-page page-shell">
+    <div class="placeholder-orbit" aria-hidden="true">
+      <span class="orbit orbit-one"></span>
+      <span class="orbit orbit-two"></span>
+      <span class="orbit-core"><app-icon [name]="page.icon" /></span>
     </div>
-    @if (page.actionLabel && page.actionRoute) {
-      <a class="button button-primary" [routerLink]="page.actionRoute">
-        {{ page.actionLabel }} <app-icon name="arrow" />
-      </a>
-    }
-  </div>
-</section>
+    <div class="placeholder-copy">
+      <p class="eyebrow">{{ page.eyebrow }}</p>
+      <h1>{{ page.title }}</h1>
+      <p class="placeholder-description">{{ page.description }}</p>
+      <div class="placeholder-note">
+        <span class="note-icon"><app-icon name="shield" /></span>
+        <p>{{ page.note }}</p>
+      </div>
+      @if (page.actionLabel && page.actionRoute) {
+        <a class="button button-primary" [routerLink]="page.actionRoute">
+          {{ page.actionLabel }} <app-icon name="arrow" />
+        </a>
+      }
+    </div>
+  </section>
+</ion-content>
