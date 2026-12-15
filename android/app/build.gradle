@@ -13,6 +13,7 @@ def junitVersion = rootProject.ext.junitVersion
 def androidxJunitVersion = rootProject.ext.androidxJunitVersion
 def androidxTestCoreVersion = rootProject.ext.androidxTestCoreVersion
 def androidxEspressoCoreVersion = rootProject.ext.androidxEspressoCoreVersion
+def kotlinxSerializationBom = 'org.jetbrains.kotlinx:kotlinx-serialization-bom:1.8.1'
 
 android {
     namespace = "com.rcfitness.app"
@@ -45,6 +46,11 @@ android {
 
 dependencies {
     implementation fileTree(include: ['*.jar'], dir: 'libs')
+    // Room 2.8.5 migration uses Serialization 1.8.1; SavedState 1.4.0 requests Core 1.7.3.
+    // Align both variants so AGP's consistent test resolution also selects the 1.8.1 platform.
+    implementation platform(kotlinxSerializationBom)
+    androidTestImplementation platform(kotlinxSerializationBom)
+
     implementation "androidx.appcompat:appcompat:$androidxAppCompatVersion"
     implementation "androidx.coordinatorlayout:coordinatorlayout:$androidxCoordinatorLayoutVersion"
     implementation "androidx.core:core-splashscreen:$coreSplashScreenVersion"
