@@ -1,5 +1,6 @@
 package com.rcfitness.app.plugins
 
+import android.content.Context
 import com.getcapacitor.JSArray
 import com.getcapacitor.JSObject
 import com.getcapacitor.Plugin
@@ -14,6 +15,11 @@ import java.util.concurrent.Executors
 /** Capacitor bridge for Room-backed dashboard queries and app preferences. */
 @CapacitorPlugin(name = "WorkoutDatabase")
 class WorkoutDatabasePlugin : Plugin() {
+    /** Internal test seam keeps bridge integration tests on an isolated Room database. */
+    internal var databaseProvider: (Context) -> FitnessDatabase = { context ->
+        FitnessDatabase.getInstance(context)
+    }
+
     private val databaseExecutor = Executors.newSingleThreadExecutor { task ->
         Thread(task, "RoomDatabaseBridge").apply { isDaemon = true }
     }
@@ -27,7 +33,7 @@ class WorkoutDatabasePlugin : Plugin() {
         }
 
         execute(call) {
-            val database = FitnessDatabase.getInstance(getContext())
+            val database = databaseProvider(getContext())
             val workouts = WorkoutRepository(database).getRecent(limit)
             val rows = JSArray()
             workouts.forEach { rows.put(DatabaseJsonMapper.workoutToJson(it)) }
@@ -38,7 +44,7 @@ class WorkoutDatabasePlugin : Plugin() {
     @PluginMethod
     fun getSettings(call: PluginCall) {
         execute(call) {
-            val database = FitnessDatabase.getInstance(getContext())
+            val database = databaseProvider(getContext())
             val settings = SettingsRepository(database).getOrCreateDefaults()
             JSObject().put("settings", DatabaseJsonMapper.settingsToJson(settings))
         }
@@ -54,7 +60,7 @@ class WorkoutDatabasePlugin : Plugin() {
 
         execute(call) {
             val input = DatabaseJsonMapper.settingsFromJson(settingsJson)
-            val database = FitnessDatabase.getInstance(getContext())
+            val database = databaseProvider(getContext())
             val saved = SettingsRepository(database).save(input)
             JSObject().put("settings", DatabaseJsonMapper.settingsToJson(saved))
         }
