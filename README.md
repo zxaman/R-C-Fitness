@@ -21,16 +21,16 @@ No GPS collection, location permission prompt, timer, distance/speed/pace/calori
 - Sass `1.109.0`; Vitest `4.1.12` and jsdom `28.1.0` for the web test runner.
 - The generated Android shell uses AGP `9.4.1`, Gradle wrapper `9.8.2`, min SDK `26`, compile/target SDK `37`, and Java source/target `21`, as specified by the Capacitor 9.2.0 template.
 
-### Native compatibility gate — unresolved
+### Native compatibility gate — open; implementation not approved
 
-Official metadata checked on 2026-12-13 did not establish a verified Kotlin/Room/KSP/Play Services Location combination for AGP `9.4.1`, Gradle `9.8.2`, JDK `21` and SDK `37`:
+The 2026-12-13 official-source review found plausible candidates, but did not prove the exact resolved Gradle graph or a successful Android/Room build for AGP `9.4.1`, Gradle `9.8.2`, JDK `21` and SDK `37`. The required approval to implement Room has not been given, and no native dependency or Room source is integrated.
 
-- Kotlin's published compatibility table gives KGP `2.4.21` a fully supported maximum of Gradle `9.7.0` / AGP `9.3.1`; it does not cover the requested target. The current documentation row for KGP `2.5.0` contains unresolved placeholders, so that release is not treated as proof.
-- KSP `2.3.15` declares minimums of Gradle `8.13+` and KGP `2.2.10+`; those minimums do not prove the required AGP/Room compatibility.
-- AndroidX mainline's version catalog lists Room3 `3.1.0-rc01`, which is not sufficient evidence for selecting a stable Room artifact and processor for this app.
-- No exact `play-services-location` version is selected because the required current Google Maven metadata was not verified.
+- Kotlin's current compatibility table lists KGP `2.5.0` as fully supported with AGP through `9.4.1` and Gradle through `9.8.1`. The pinned AGP is within that range; the pinned Gradle `9.8.2` is one patch above its fully supported maximum. Kotlin permits newer Gradle with caveats, so this is not proof of incompatibility but is not a fully supported KGP/Gradle pair. AGP 9.4's built-in Kotlin default/minimum KGP is `2.2.10`; `2.5.0` is not selected.
+- KSP `2.3.15` publishes minimums of KGP `2.2.10+`, Gradle `8.13+`, and AGP `8.12+` (or AGP `9.0.0-alpha14+` with built-in Kotlin). Those floors are met but do not establish the exact Room/KSP integration or this project's build.
+- AndroidX lists stable Room `2.8.5`; its Kotlin example uses matching Room runtime/compiler with KSP, and its min SDK 23 is below this app's 26. The Room compiler POM references KSP API `2.0.10-1.0.24`; KSP2 documents binary compatibility with KSP1 processors, but the actual processor classpath and code generation remain untested.
+- Google's current setup guide lists Play Services Location `21.4.0`; its POM dependencies were inspected. The AAR metadata/final graph were not verified, and this GPS dependency is not needed or in scope for Phase 1.
 
-No native versions are guessed or silently substituted. See the evidence links and details in [section 9 of the architecture](docs/ARCHITECTURE.md#9-dependency-and-android-compatibility-list). The web build does not depend on a Windows SDK; the native database work remains stopped at this gate.
+See [the native compatibility investigation](docs/NATIVE-COMPATIBILITY-INVESTIGATION.md), [the report](docs/NATIVE-DEPENDENCY-COMPATIBILITY-REPORT.md), and [section 9 of the architecture](docs/ARCHITECTURE.md#9-dependency-and-android-compatibility-list). The web build does not depend on a Windows SDK. Preserve all approved toolchain pins; do not implement Room or proceed to Phase 2 until the compatibility gate and required approval are resolved.
 
 ## Getting started
 
@@ -63,7 +63,7 @@ npx cap sync android
 
 ## Windows verification commands (PowerShell)
 
-The Linux workflow verified Capacitor platform generation and sync without accessing the Windows SDK. It did **not** run an Android compilation because this sandbox has no Java, Android SDK or `adb`. On Windows, install JDK 21 and Android SDK Platform/Build Tools 37 in Android Studio; then run from the repository root with the pinned Node/npm versions on `PATH`:
+The Linux workflow verified Capacitor platform generation and sync without accessing the Windows SDK. It did **not** run an Android compilation because this sandbox has no Java, Android SDK or `adb`. On Windows, install JDK 21, Android SDK Platform 37 and SDK Build Tools 36.0.0 (AGP 9.4's documented default) in Android Studio; then run from the repository root with the pinned Node/npm versions on `PATH`:
 
 ```powershell
 node --version  # v24.15.0
@@ -98,7 +98,7 @@ Push-Location .\android
 Pop-Location
 ```
 
-**Current limitation:** no Room implementation or database test sources exist, and no Android build, Room test, APK install or device/database verification has run here. These Gradle test tasks are future commands; a successful task with no Room tests is not database verification. Until the compatibility gate is resolved and Room code is added, `assembleDebug` and APK installation would verify only the generated Capacitor Java shell. See the [Phase 1 requirement-to-location checklist](docs/PHASE1-REQUIREMENT-MAP.md).
+**Current limitation:** no Room implementation or database test sources exist, and no Android build, Room test, APK install or device/database verification has run here. These Gradle test tasks are future commands; a successful task with no Room tests is not database verification. The compatibility gate remains open and explicit approval is still required before adding Room. Until then, `assembleDebug` and APK installation would verify only the generated Capacitor Java shell. See the [Phase 1 requirement-to-location checklist](docs/PHASE1-REQUIREMENT-MAP.md).
 
 ## Repository structure
 
